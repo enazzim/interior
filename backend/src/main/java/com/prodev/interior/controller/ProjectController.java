@@ -6,6 +6,7 @@ import com.prodev.interior.dto.ProjectResponse;
 import com.prodev.interior.dto.ProjectUpdateRequest;
 import com.prodev.interior.dto.ProjectStatusUpdateRequest;
 import com.prodev.interior.service.ProjectService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -29,7 +30,7 @@ public class ProjectController {
     }
 
     @PostMapping
-    public ResponseEntity<ProjectResponse> createProject(@RequestBody ProjectCreateRequest request) {
+    public ResponseEntity<ProjectResponse> createProject(@Valid @RequestBody ProjectCreateRequest request) {
         Project created = projectService.createProject(request.getProjectName(), request.getAddress(), request.getClientVendorId());
         return ResponseEntity.ok(ProjectResponse.from(created));
     }
@@ -40,7 +41,7 @@ public class ProjectController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProjectResponse> updateProject(@PathVariable Long id, @RequestBody ProjectUpdateRequest request) {
+    public ResponseEntity<ProjectResponse> updateProject(@PathVariable Long id, @Valid @RequestBody ProjectUpdateRequest request) {
         Project updated = projectService.updateProject(id, request.getProjectName(), request.getAddress(), request.getClientVendorId());
         return ResponseEntity.ok(ProjectResponse.from(updated));
     }
@@ -52,7 +53,7 @@ public class ProjectController {
     }
 
     @PatchMapping("/{projectId}/status")
-    public ResponseEntity<ProjectResponse> updateProjectStatus(@PathVariable Long projectId, @RequestBody ProjectStatusUpdateRequest request) {
+    public ResponseEntity<ProjectResponse> updateProjectStatus(@PathVariable Long projectId, @Valid @RequestBody ProjectStatusUpdateRequest request) {
         Project updated = projectService.updateProjectStatus(projectId, request.getStatus());
         return ResponseEntity.ok(ProjectResponse.from(updated));
     }

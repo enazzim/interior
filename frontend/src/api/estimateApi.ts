@@ -1,7 +1,5 @@
 import axios from 'axios';
-
-// 백엔드 API 기본 주소 설정 (Spring Boot 기본 포트 8080)
-const API_BASE_URL = '/api';
+import { API_BASE_URL } from './apiClient';
 
 // Request DTO (백엔드 구조와 동일하게 맞춤)
 export interface EstimateItemRequest {

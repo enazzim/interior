@@ -21,6 +21,7 @@ import type {
   ProcessResponse
 } from '../api/settlementApi';
 import { Landmark, ArrowDownRight, Wallet, Receipt, Trash2, Plus, Search, AlertTriangle } from 'lucide-react';
+import { getErrorMessage } from '../api/apiClient';
 
 // ─── 5번: 현장 검색 자동완성 컴포넌트 ──────────────────────────────
 interface ProjectSearchProps {
@@ -192,7 +193,7 @@ export default function Settlement() {
       loadProjectFinance(selectedProjectId);
     } catch (error) {
       console.error(error);
-      alert('수입 내역 등록에 실패했습니다.');
+      alert(getErrorMessage(error, '수입 내역 등록에 실패했습니다.'));
     }
   };
 
@@ -204,7 +205,7 @@ export default function Settlement() {
         loadProjectFinance(selectedProjectId);
       } catch (error) {
         console.error(error);
-        alert('삭제 실패');
+        alert(getErrorMessage(error, '삭제에 실패했습니다.'));
       }
     }
   };
@@ -232,7 +233,7 @@ export default function Settlement() {
       loadProjectFinance(selectedProjectId);
     } catch (error) {
       console.error(error);
-      alert('지출 내역 등록에 실패했습니다.');
+      alert(getErrorMessage(error, '지출 내역 등록에 실패했습니다.'));
     }
   };
 
@@ -244,7 +245,7 @@ export default function Settlement() {
         loadProjectFinance(selectedProjectId);
       } catch (error) {
         console.error(error);
-        alert('삭제 실패');
+        alert(getErrorMessage(error, '삭제에 실패했습니다.'));
       }
     }
   };
@@ -291,7 +292,7 @@ export default function Settlement() {
       setProjects(projData);
     } catch (error) {
       console.error(error);
-      alert('일괄 수금 배분 처리에 실패했습니다.');
+      alert(getErrorMessage(error, '일괄 수금 배분 처리에 실패했습니다.'));
     }
   };
 

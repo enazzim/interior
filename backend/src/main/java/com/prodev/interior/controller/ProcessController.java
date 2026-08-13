@@ -3,6 +3,7 @@ package com.prodev.interior.controller;
 import com.prodev.interior.dto.ProcessDTO;
 import com.prodev.interior.dto.ProcessResponse;
 import com.prodev.interior.service.ProcessService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -31,12 +32,12 @@ public class ProcessController {
     }
 
     @PostMapping
-    public ResponseEntity<ProcessResponse> createProcess(@RequestBody ProcessDTO dto) {
+    public ResponseEntity<ProcessResponse> createProcess(@Valid @RequestBody ProcessDTO dto) {
         return ResponseEntity.ok(ProcessResponse.from(processService.createProcess(dto)));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProcessResponse> updateProcess(@PathVariable Long id, @RequestBody ProcessDTO dto) {
+    public ResponseEntity<ProcessResponse> updateProcess(@PathVariable Long id, @Valid @RequestBody ProcessDTO dto) {
         return ResponseEntity.ok(ProcessResponse.from(processService.updateProcess(id, dto)));
     }
 

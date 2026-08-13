@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import axios from 'axios';
+import { getErrorMessage } from '../../api/apiClient';
 
 interface ImageUploaderProps {
   projectId: number;
@@ -29,7 +30,7 @@ export default function ImageUploader({ projectId, onUploadComplete }: ImageUplo
       if (onUploadComplete) onUploadComplete();
     } catch (error) {
       console.error('업로드 실패:', error);
-      alert('업로드에 실패했습니다. 서버 설정을 확인하세요.');
+      alert(getErrorMessage(error, '업로드에 실패했습니다. 서버 상태를 확인하세요.'));
     } finally {
       setUploading(false);
       if (fileInputRef.current) {

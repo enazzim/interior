@@ -2,6 +2,7 @@ package com.prodev.interior.controller;
 
 import com.prodev.interior.dto.ExpenseDTO;
 import com.prodev.interior.service.ExpenseService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,7 +22,7 @@ public class ExpenseController {
     }
 
     @PostMapping
-    public ResponseEntity<ExpenseDTO> createExpense(@RequestBody ExpenseDTO dto) {
+    public ResponseEntity<ExpenseDTO> createExpense(@Valid @RequestBody ExpenseDTO dto) {
         return ResponseEntity.ok(expenseService.createExpense(dto));
     }
 

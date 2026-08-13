@@ -24,7 +24,7 @@ public class MaterialService {
     private final ProcessRepository processRepository;
 
     public List<Material> getAllMaterials() {
-        return materialRepository.findAll();
+        return materialRepository.findAllWithProcess();
     }
 
     public Material getMaterialById(Long materialId) {

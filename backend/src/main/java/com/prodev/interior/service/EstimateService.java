@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -52,6 +53,7 @@ public class EstimateService {
 
         int totalAmount = 0;
         int materialOnlySubtotal = 0; // VAT 과세 대상: 자재비만 누적 (노무비·마진 제외)
+        List<EstimateItem> savedItems = new ArrayList<>();
 
         // 4. 견적 항목(Item) 자동 계산 및 저장
         for (EstimateCreateRequest.EstimateItemRequest itemReq : request.getItems()) {
@@ -85,6 +87,7 @@ public class EstimateService {
                     .customerUnitPrice(customerUnitPrice)
                     .build();
             estimateItemRepository.save(estimateItem);
+            savedItems.add(estimateItem);
 
             int itemAmount = (int) (customerUnitPrice * calculatedQty);
             totalAmount += itemAmount;
@@ -105,14 +108,23 @@ public class EstimateService {
         estimate.updateVat(vatIncluded, vatAmount);
         estimateRepository.save(estimate);
 
-        return convertToResponse(estimate);
+        return convertToResponse(estimate, savedItems);
     }
 
     @Transactional(readOnly = true)
     public List<EstimateResponse> getEstimatesByProject(Long projectId) {
-        List<Estimate> estimates = estimateRepository.findByProjectProjectIdOrderByCreatedAtDesc(projectId);
+        List<Estimate> estimates = estimateRepository.findByProjectIdWithDetails(projectId);
+        if (estimates.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> estimateIds = estimates.stream().map(Estimate::getEstimateId).collect(Collectors.toList());
+        List<EstimateItem> allItems = estimateItemRepository.findByEstimateEstimateIdInWithMaterial(estimateIds);
+        Map<Long, List<EstimateItem>> itemsByEstimateId = allItems.stream()
+                .collect(Collectors.groupingBy(item -> item.getEstimate().getEstimateId()));
+
         return estimates.stream()
-                .map(this::convertToResponse)
+                .map(estimate -> convertToResponse(estimate, itemsByEstimateId.getOrDefault(estimate.getEstimateId(), List.of())))
                 .collect(Collectors.toList());
     }
 
@@ -120,7 +132,8 @@ public class EstimateService {
     public EstimateResponse getEstimateById(Long estimateId) {
         Estimate estimate = estimateRepository.findById(estimateId)
                 .orElseThrow(() -> new IllegalArgumentException("견적서를 찾을 수 없습니다: " + estimateId));
-        return convertToResponse(estimate);
+        List<EstimateItem> items = estimateItemRepository.findByEstimateEstimateIdInWithMaterial(List.of(estimateId));
+        return convertToResponse(estimate, items);
     }
 
     @Transactional
@@ -131,8 +144,7 @@ public class EstimateService {
         estimateRepository.delete(estimate);
     }
 
-    private EstimateResponse convertToResponse(Estimate estimate) {
-        List<EstimateItem> items = estimateItemRepository.findByEstimateEstimateId(estimate.getEstimateId());
+    private EstimateResponse convertToResponse(Estimate estimate, List<EstimateItem> items) {
         List<EstimateResponse.EstimateItemResponse> itemResponses = items.stream()
                 .map(item -> EstimateResponse.EstimateItemResponse.builder()
                         .itemId(item.getItemId())
@@ -160,6 +172,7 @@ public class EstimateService {
                 .clientVendorId(estimate.getClientVendor() != null ? estimate.getClientVendor().getVendorId() : null)
                 .clientVendorName(estimate.getClientVendor() != null ? estimate.getClientVendor().getVendorName() : null)
                 .version(estimate.getVersion())
+                .isFinal(estimate.getIsFinal())
                 .totalAmount(estimate.getTotalAmount())
                 .marginRate(estimate.getMarginRate() != null ? estimate.getMarginRate() * 100.0 : 20.0)
                 .vatIncluded(vatIncluded)

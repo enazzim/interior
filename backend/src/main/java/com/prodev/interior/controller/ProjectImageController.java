@@ -18,17 +18,13 @@ public class ProjectImageController {
     private final ProjectImageService projectImageService;
 
     @PostMapping
-    public ResponseEntity<?> uploadImages(
+    public ResponseEntity<List<ProjectImageResponse>> uploadImages(
             @PathVariable Long projectId,
             @RequestParam("files") List<MultipartFile> files) {
-        try {
-            List<ProjectImageResponse> uploadedImages = projectImageService.uploadImages(projectId, files).stream()
-                    .map(ProjectImageResponse::from)
-                    .collect(Collectors.toList());
-            return ResponseEntity.ok(uploadedImages);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        List<ProjectImageResponse> uploadedImages = projectImageService.uploadImages(projectId, files).stream()
+                .map(ProjectImageResponse::from)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(uploadedImages);
     }
 
     @GetMapping

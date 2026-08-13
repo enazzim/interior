@@ -8,6 +8,7 @@ import {
   fetchProcesses, createProcess, updateProcess, deleteProcess
 } from '../api/settlementApi';
 import type { VendorResponse, VendorCreateRequest, ProcessResponse, ProcessCreateRequest } from '../api/settlementApi';
+import { getErrorMessage } from '../api/apiClient';
 
 type Tab = 'material' | 'vendor' | 'process';
 
@@ -118,7 +119,7 @@ export default function MasterData() {
       setMaterials(mats);
     } catch (error) {
       console.error(error);
-      alert("자재 정보 저장 중 오류가 발생했습니다.");
+      alert(getErrorMessage(error, "자재 정보 저장 중 오류가 발생했습니다."));
     }
   };
 
@@ -130,7 +131,7 @@ export default function MasterData() {
         alert('자재가 정상 삭제되었습니다.');
       } catch (error) {
         console.error(error);
-        alert('자재 삭제에 실패했습니다. (견적서 등에 사용 중인 자재인지 확인하세요)');
+        alert(getErrorMessage(error, '자재 삭제에 실패했습니다.') + '\n(견적서 등에 사용 중인 자재인지 확인하세요)');
       }
     }
   };
@@ -171,7 +172,7 @@ export default function MasterData() {
       setVendors(vends as VendorResponse[]);
     } catch (error) {
       console.error(error);
-      alert("거래처 정보 저장 중 오류가 발생했습니다.");
+      alert(getErrorMessage(error, "거래처 정보 저장 중 오류가 발생했습니다."));
     }
   };
 
@@ -183,7 +184,7 @@ export default function MasterData() {
         alert('거래처가 정상 삭제되었습니다.');
       } catch (error) {
         console.error(error);
-        alert('거래처 삭제에 실패했습니다. (견적서 또는 지출 등에 연결된 거래처인지 확인하세요)');
+        alert(getErrorMessage(error, '거래처 삭제에 실패했습니다.') + '\n(견적서 또는 지출 등에 연결된 거래처인지 확인하세요)');
       }
     }
   };
@@ -217,7 +218,7 @@ export default function MasterData() {
       setProcesses(procs);
     } catch (error) {
       console.error(error);
-      alert("공정 정보 저장 중 오류가 발생했습니다.");
+      alert(getErrorMessage(error, "공정 정보 저장 중 오류가 발생했습니다."));
     }
   };
 
@@ -229,7 +230,7 @@ export default function MasterData() {
         alert('공정이 정상 삭제되었습니다.');
       } catch (error) {
         console.error(error);
-        alert('공정 삭제에 실패했습니다. (이 공정에 속한 자재가 존재하는지 확인하세요)');
+        alert(getErrorMessage(error, '공정 삭제에 실패했습니다.') + '\n(이 공정에 속한 자재가 존재하는지 확인하세요)');
       }
     }
   };

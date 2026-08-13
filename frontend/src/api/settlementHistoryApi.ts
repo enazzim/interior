@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { API_BASE_URL } from './apiClient';
 
 export interface ProjectSettlementSummary {
   projectId: number;
@@ -29,7 +30,7 @@ export interface SettlementHistoryResponse {
 
 export async function fetchSettlementHistory(year: number = 2026, keyword: string = ''): Promise<SettlementHistoryResponse> {
   try {
-    const res = await axios.get<SettlementHistoryResponse>('/api/settlements/history', {
+    const res = await axios.get<SettlementHistoryResponse>(`${API_BASE_URL}/settlements/history`, {
       params: { year, keyword }
     });
     return res.data;

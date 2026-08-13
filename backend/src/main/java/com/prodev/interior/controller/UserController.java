@@ -5,6 +5,7 @@ import com.prodev.interior.dto.UserDTO;
 import com.prodev.interior.dto.UserResponse;
 import com.prodev.interior.security.JwtTokenProvider;
 import com.prodev.interior.service.UserService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -41,12 +42,12 @@ public class UserController {
     }
 
     @PostMapping
-    public ResponseEntity<UserResponse> createUser(@RequestBody UserDTO dto) {
+    public ResponseEntity<UserResponse> createUser(@Valid @RequestBody UserDTO dto) {
         return ResponseEntity.ok(UserResponse.from(userService.createUser(dto)));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<UserResponse> updateUser(@PathVariable Long id, @RequestBody UserDTO dto) {
+    public ResponseEntity<UserResponse> updateUser(@PathVariable Long id, @Valid @RequestBody UserDTO dto) {
         return ResponseEntity.ok(UserResponse.from(userService.updateUser(id, dto)));
     }
 
@@ -66,7 +67,7 @@ public class UserController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest loginRequest) {
         try {
             User user = userService.login(loginRequest.getLoginId(), loginRequest.getPassword());
             String token = jwtTokenProvider.generateToken(user.getUserId(), user.getLoginId(), user.getRole());

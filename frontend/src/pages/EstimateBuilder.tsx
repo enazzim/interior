@@ -12,6 +12,7 @@ import type { MaterialResponse } from '../api/materialApi';
 import { fetchAllVendors } from '../api/vendorApi';
 import type { VendorResponse } from '../api/vendorApi';
 import ClientAutocomplete from '../components/common/ClientAutocomplete';
+import { getErrorMessage, getBlobErrorMessage } from '../api/apiClient';
 interface CartItem {
   materialId: number;
   materialName: string;
@@ -157,7 +158,7 @@ const downloadEstimateExcel = async (estimate: EstimateResponse) => {
     window.URL.revokeObjectURL(blobUrl);
   } catch (error) {
     console.error('견적서 Excel 다운로드 실패:', error);
-    alert('Excel 다운로드에 실패했습니다.');
+    alert(await getBlobErrorMessage(error, 'Excel 다운로드에 실패했습니다.'));
   }
 };
 
@@ -230,7 +231,7 @@ export default function EstimateBuilder() {
       fetchProjectImages();
     } catch (err) {
       console.error("사진 삭제 실패:", err);
-      alert("사진 삭제에 실패했습니다.");
+      alert(getErrorMessage(err, "사진 삭제에 실패했습니다."));
     }
   };
 
@@ -248,7 +249,7 @@ export default function EstimateBuilder() {
       window.URL.revokeObjectURL(blobUrl);
     } catch (error) {
       console.error('사진 다운로드 실패:', error);
-      alert('사진 다운로드에 실패했습니다.');
+      alert(await getBlobErrorMessage(error, '사진 다운로드에 실패했습니다.'));
     }
   };
 
@@ -354,7 +355,7 @@ export default function EstimateBuilder() {
       // 저장 후에도 장바구니 내역을 그대로 유지해, 바로 이어서 수정 후 새 버전으로 재발행할 수 있게 한다
       setBaseVersionLabel(`기존 견적 #${response.estimateId} 기반`);
     } catch (error) {
-      alert("견적 저장에 실패했습니다. 백엔드 서버 상태를 확인해 주세요.");
+      alert(getErrorMessage(error, "견적 저장에 실패했습니다. 백엔드 서버 상태를 확인해 주세요."));
       console.error(error);
     } finally {
       setLoading(false);

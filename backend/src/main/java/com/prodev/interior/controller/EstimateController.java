@@ -3,13 +3,16 @@ package com.prodev.interior.controller;
 import com.prodev.interior.dto.EstimateCreateRequest;
 import com.prodev.interior.dto.EstimateResponse;
 import com.prodev.interior.service.EstimateService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.ByteArrayOutputStream;
 import java.util.List;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/estimates")
 @RequiredArgsConstructor
@@ -18,7 +21,7 @@ public class EstimateController {
     private final EstimateService estimateService;
 
     @PostMapping
-    public ResponseEntity<EstimateResponse> createEstimate(@RequestBody EstimateCreateRequest request) {
+    public ResponseEntity<EstimateResponse> createEstimate(@Valid @RequestBody EstimateCreateRequest request) {
         EstimateResponse response = estimateService.createEstimate(request);
         return ResponseEntity.ok(response);
     }
@@ -36,13 +39,9 @@ public class EstimateController {
     }
 
     @DeleteMapping("/{estimateId}")
-    public ResponseEntity<?> deleteEstimate(@PathVariable Long estimateId) {
-        try {
-            estimateService.deleteEstimate(estimateId);
-            return ResponseEntity.noContent().build();
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<Void> deleteEstimate(@PathVariable Long estimateId) {
+        estimateService.deleteEstimate(estimateId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{estimateId}/excel")
@@ -418,8 +417,8 @@ public class EstimateController {
                         .body(fileBytes);
             }
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body(null);
+            log.error("견적서 Excel 생성 중 오류가 발생했습니다. estimateId={}", estimateId, e);
+            throw new RuntimeException("견적서 Excel 생성에 실패했습니다.", e);
         }
     }
 

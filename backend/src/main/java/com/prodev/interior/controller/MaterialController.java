@@ -4,6 +4,7 @@ import com.prodev.interior.dto.MaterialCreateRequest;
 import com.prodev.interior.dto.MaterialResponse;
 import com.prodev.interior.dto.MaterialUpdateRequest;
 import com.prodev.interior.service.MaterialService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -32,12 +33,12 @@ public class MaterialController {
     }
 
     @PostMapping
-    public ResponseEntity<MaterialResponse> createMaterial(@RequestBody MaterialCreateRequest request) {
+    public ResponseEntity<MaterialResponse> createMaterial(@Valid @RequestBody MaterialCreateRequest request) {
         return ResponseEntity.ok(MaterialResponse.from(materialService.createMaterial(request)));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<MaterialResponse> updateMaterial(@PathVariable Long id, @RequestBody MaterialUpdateRequest request) {
+    public ResponseEntity<MaterialResponse> updateMaterial(@PathVariable Long id, @Valid @RequestBody MaterialUpdateRequest request) {
         return ResponseEntity.ok(MaterialResponse.from(materialService.updateMaterial(id, request)));
     }
 

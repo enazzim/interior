@@ -14,6 +14,7 @@ public class EstimateResponse {
     private Long clientVendorId;
     private String clientVendorName;
     private Integer version;
+    private Boolean isFinal; // 발행 확정 여부 (true면 읽기전용 잠금)
     private Integer totalAmount;
     private Double marginRate; // 적용된 마진율
     private Boolean vatIncluded; // 부가세(VAT) 10% 포함 여부
