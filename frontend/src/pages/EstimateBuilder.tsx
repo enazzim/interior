@@ -140,15 +140,25 @@ function MaterialAutocomplete({ materials, selectedId, onSelect, disabled }: Mat
 
 
 // ─── 4-2번: Excel 다운로드 함수 (백엔드 공식 POI 정식 엑셀 서식 엔진 연동) ────────────────
-const downloadEstimateExcel = (estimate: EstimateResponse) => {
+// 인증 토큰(Authorization 헤더)이 필요한 보호된 엔드포인트이므로, 브라우저 네비게이션이 아닌
+// axios(blob)로 요청해 인터셉터가 토큰을 붙이도록 한 뒤 파일로 저장한다.
+const downloadEstimateExcel = async (estimate: EstimateResponse) => {
   if (!estimate || !estimate.estimateId) return;
 
-  const downloadUrl = `http://localhost:38080/api/estimates/${estimate.estimateId}/excel`;
-  const link = document.createElement('a');
-  link.href = downloadUrl;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  try {
+    const response = await axios.get(`/api/estimates/${estimate.estimateId}/excel`, { responseType: 'blob' });
+    const blobUrl = window.URL.createObjectURL(new Blob([response.data]));
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = `Interior_Estimate_No_${estimate.estimateId}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(blobUrl);
+  } catch (error) {
+    console.error('견적서 Excel 다운로드 실패:', error);
+    alert('Excel 다운로드에 실패했습니다.');
+  }
 };
 
 // ─── 메인 컴포넌트 ────────────────────────────────────────────────
@@ -171,6 +181,7 @@ export default function EstimateBuilder() {
   const [vendors, setVendors] = useState<VendorResponse[]>([]);
   const [selectedVendorId, setSelectedVendorId] = useState<number>(0);
   const [marginRate, setMarginRate] = useState<number>(20); // 마진율 기본 20%
+  const [vatIncluded, setVatIncluded] = useState<boolean>(false); // 부가세(VAT) 10% 포함 여부
   const [projectImages, setProjectImages] = useState<{ imageId: number; imageUrl: string; originalFileName: string }[]>([]);
 
   useEffect(() => {
@@ -223,12 +234,22 @@ export default function EstimateBuilder() {
     }
   };
 
-  const handleDownloadImage = (imageUrl: string, originalFileName: string) => {
-    const backendBaseUrl = (window as any).electronAPI
-      ? 'http://localhost:38080'
-      : window.location.origin;
-    const downloadUrl = `${backendBaseUrl}/api/files/download?url=${encodeURIComponent(imageUrl)}&filename=${encodeURIComponent(originalFileName)}`;
-    window.location.href = downloadUrl;
+  const handleDownloadImage = async (imageUrl: string, originalFileName: string) => {
+    try {
+      const downloadUrl = `/api/files/download?url=${encodeURIComponent(imageUrl)}&filename=${encodeURIComponent(originalFileName)}`;
+      const response = await axios.get(downloadUrl, { responseType: 'blob' });
+      const blobUrl = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = originalFileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+      console.error('사진 다운로드 실패:', error);
+      alert('사진 다운로드에 실패했습니다.');
+    }
   };
 
   // 2번: 기존 견적 ID가 있으면 해당 항목을 장바구니에 사전 로드
@@ -257,7 +278,8 @@ export default function EstimateBuilder() {
         if (est.marginRate) {
           setMarginRate(est.marginRate);
         }
-        
+        setVatIncluded(est.vatIncluded === true);
+
         // 락(Lock) 처리: 이미 발행 확정된 견적은 수정 차단
         // est.isFinal 필드(백엔드 JPA 필드)가 true인 경우 읽기전용 활성화
         if (est.isFinal) {
@@ -325,11 +347,12 @@ export default function EstimateBuilder() {
         clientVendorId: selectedVendorId,
         authorUserId: currentUserId,
         marginRate,
+        vatIncluded,
         items: cart.map(item => ({ materialId: item.materialId, inputArea: item.inputArea }))
       });
       setEstimateResult(response);
-      setCart([]);
-      setBaseVersionLabel('');
+      // 저장 후에도 장바구니 내역을 그대로 유지해, 바로 이어서 수정 후 새 버전으로 재발행할 수 있게 한다
+      setBaseVersionLabel(`기존 견적 #${response.estimateId} 기반`);
     } catch (error) {
       alert("견적 저장에 실패했습니다. 백엔드 서버 상태를 확인해 주세요.");
       console.error(error);
@@ -547,6 +570,15 @@ export default function EstimateBuilder() {
                 />
                 <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>% 마진 적용</span>
               </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', marginTop: '0.5rem', cursor: isReadOnly ? 'not-allowed' : 'pointer', opacity: isReadOnly ? 0.6 : 1 }}>
+                <input
+                  type="checkbox"
+                  checked={vatIncluded}
+                  onChange={e => setVatIncluded(e.target.checked)}
+                  disabled={isReadOnly}
+                />
+부가세(VAT) 10% 포함하여 청구 (자재비에만 적용, 노무비·마진 제외)
+              </label>
             </div>
 
             {estimateResult ? (
@@ -594,27 +626,34 @@ export default function EstimateBuilder() {
                 </div>
 
                 <div style={{ marginTop: 'auto', paddingTop: '1.5rem', borderTop: '2px solid var(--border-color)' }}>
-                  {marginRate > 0 && estimateResult.totalAmount > 0 && (
+                  {(estimateResult.marginRate ?? 0) > 0 && estimateResult.totalAmount > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '0.8rem', padding: '0.75rem', background: 'var(--bg-primary)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                         <span>순수 자재/인건 원가:</span>
-                        <span>₩ {Math.round(estimateResult.totalAmount / (1 + (marginRate / 100))).toLocaleString()}</span>
+                        <span>₩ {Math.round(estimateResult.totalAmount / (1 + ((estimateResult.marginRate ?? 0) / 100))).toLocaleString()}</span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: '#10b981', fontWeight: 700 }}>
-                        <span>기업 이윤 마진 (+{marginRate}%):</span>
-                        <span>+ ₩ {Math.round(estimateResult.totalAmount - (estimateResult.totalAmount / (1 + (marginRate / 100)))).toLocaleString()}</span>
+                        <span>기업 이윤 마진 (+{estimateResult.marginRate}%):</span>
+                        <span>+ ₩ {Math.round(estimateResult.totalAmount - (estimateResult.totalAmount / (1 + ((estimateResult.marginRate ?? 0) / 100)))).toLocaleString()}</span>
                       </div>
+                    </div>
+                  )}
+
+                  {estimateResult.vatIncluded && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.6rem' }}>
+                      <span>부가세 (자재비 기준 VAT 10%):</span>
+                      <span>+ ₩ {(estimateResult.vatAmount ?? 0).toLocaleString()}</span>
                     </div>
                   )}
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '1rem', fontWeight: 600 }}>총 청구 금액</span>
                     <span style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--accent-color)' }}>
-                      ₩ {estimateResult.totalAmount.toLocaleString()}
+                      ₩ {(estimateResult.grandTotal ?? estimateResult.totalAmount).toLocaleString()}
                     </span>
                   </div>
                   <p className="text-muted" style={{ textAlign: 'right', fontSize: '0.75rem', marginTop: '0.5rem', margin: 0 }}>
-                    * {marginRate > 0 ? `원가 대비 ${marginRate}% 마진이 포함된 금액입니다.` : '마진 0% (원가 청구)가 적용된 금액입니다.'}
+                    * {(estimateResult.marginRate ?? 0) > 0 ? `원가 대비 ${estimateResult.marginRate}% 마진` : '마진 0% (원가 청구)'}{estimateResult.vatIncluded ? ', 자재비 기준 VAT 10%' : ''} 포함된 금액입니다.
                   </p>
                 </div>
 

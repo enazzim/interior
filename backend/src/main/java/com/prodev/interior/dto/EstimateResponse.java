@@ -16,6 +16,9 @@ public class EstimateResponse {
     private Integer version;
     private Integer totalAmount;
     private Double marginRate; // 적용된 마진율
+    private Boolean vatIncluded; // 부가세(VAT) 10% 포함 여부
+    private Integer vatAmount; // 부가세 금액
+    private Integer grandTotal; // totalAmount + vatAmount (VAT 포함 최종 청구액)
     private LocalDateTime createdAt;
     
     // 회사 메타 정보 바인딩용 필드 추가

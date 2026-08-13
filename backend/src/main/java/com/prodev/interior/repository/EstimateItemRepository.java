@@ -8,4 +8,5 @@ import java.util.List;
 public interface EstimateItemRepository extends JpaRepository<EstimateItem, Long> {
     List<EstimateItem> findByEstimateEstimateId(Long estimateId);
     void deleteByEstimateProjectProjectId(Long projectId);
+    void deleteByEstimateEstimateId(Long estimateId);
 }

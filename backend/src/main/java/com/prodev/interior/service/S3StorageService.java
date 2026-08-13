@@ -56,9 +56,11 @@ public class S3StorageService implements FileStorageService {
     @Override
     public String upload(MultipartFile multipartFile) throws IOException {
         String originalFileName = multipartFile.getOriginalFilename();
-        if (originalFileName == null) {
+        if (originalFileName == null || originalFileName.isBlank()) {
             originalFileName = "unknown.png";
         }
+        // 경로 조작(Path Traversal) 방지 및 S3 키 오염 방지: 디렉토리 구성 요소를 제거하고 파일명만 취한다
+        originalFileName = java.nio.file.Paths.get(originalFileName).getFileName().toString();
         String uuidFileName = UUID.randomUUID().toString() + "_" + originalFileName;
 
         PutObjectRequest putObjectRequest = PutObjectRequest.builder()

@@ -35,6 +35,16 @@ public class EstimateController {
         return ResponseEntity.ok(response);
     }
 
+    @DeleteMapping("/{estimateId}")
+    public ResponseEntity<?> deleteEstimate(@PathVariable Long estimateId) {
+        try {
+            estimateService.deleteEstimate(estimateId);
+            return ResponseEntity.noContent().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
     @GetMapping("/{estimateId}/excel")
     public ResponseEntity<byte[]> downloadEstimateExcel(@PathVariable Long estimateId) {
         try {
@@ -228,12 +238,16 @@ public class EstimateController {
                 sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(8, 8, 4, 5));
 
 
+                boolean vatIncluded = Boolean.TRUE.equals(estimate.getVatIncluded());
+                int vatAmount = estimate.getVatAmount() != null ? estimate.getVatAmount() : 0;
+                long grandTotal = (long) estimate.getTotalAmount() + vatAmount;
+
                 // 10행: 합계금액 (A10~F10 병합)
                 org.apache.poi.xssf.usermodel.XSSFRow row9 = sheet.createRow(9); // 10행
                 row9.setHeightInPoints(30);
                 org.apache.poi.xssf.usermodel.XSSFCell cellSum = row9.createCell(0);
-                String koreanAmt = numToKorean(estimate.getTotalAmount());
-                cellSum.setCellValue(" (공급가액+세액)    금  " + koreanAmt + "  ( ₩ " + String.format("%,d", estimate.getTotalAmount()) + " - )");
+                String koreanAmt = numToKorean(grandTotal);
+                cellSum.setCellValue(" (공급가액+세액)    금  " + koreanAmt + "  ( ₩ " + String.format("%,d", grandTotal) + " - )");
                 
                 org.apache.poi.xssf.usermodel.XSSFCellStyle sumStyle = workbook.createCellStyle();
                 org.apache.poi.xssf.usermodel.XSSFFont sumFont = workbook.createFont();
@@ -297,10 +311,12 @@ public class EstimateController {
                         // 단가 (마스터 테이블의 원래 단가)
                         c3.setCellValue(item.getCustomerUnitPrice());
                         
-                        // 공급가액, 세액 계산
+                        // 공급가액, 세액 계산 (totalAmount는 부가세 미포함 금액이므로 rowTotal 자체가 공급가액)
+                        // 노무비(LABOR)는 부가세 과세 대상에서 제외 — 순수 자재비에만 VAT 적용
+                        boolean isLaborItem = "LABOR".equals(item.getItemType());
                         long rowTotal = (long) item.getCustomerUnitPrice() * qty;
-                        long supplyAmt = Math.round(rowTotal / 1.1);
-                        long taxAmt = rowTotal - supplyAmt;
+                        long supplyAmt = rowTotal;
+                        long taxAmt = (vatIncluded && !isLaborItem) ? Math.round(rowTotal * 0.10) : 0;
 
                         c4.setCellValue(supplyAmt);
                         c5.setCellValue(taxAmt);
@@ -313,10 +329,10 @@ public class EstimateController {
                         c4.setCellStyle(borderRightNumeric);
                         c5.setCellStyle(borderRightNumeric);
                         
-                        long currentTotal = totalSupplyAmt + totalTaxAmt;
-                        long marginRowTotal = estimate.getTotalAmount() - currentTotal;
-                        long marginSupplyAmt = Math.round(marginRowTotal / 1.1);
-                        long marginTaxAmt = marginRowTotal - marginSupplyAmt;
+                        // 마진(이윤 및 관리비)도 부가세 과세 대상에서 제외 — 세액은 항상 0
+                        long marginRowTotal = estimate.getTotalAmount() - totalSupplyAmt;
+                        long marginSupplyAmt = marginRowTotal;
+                        long marginTaxAmt = 0;
 
                         c0.setCellValue("이윤 및 관리비");
                         c1.setCellValue("");

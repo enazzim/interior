@@ -10,12 +10,23 @@ if ((window as any).electronAPI) {
   axios.defaults.baseURL = '';
 }
 
+// 모든 요청에 로그인 시 발급받은 JWT를 Authorization 헤더로 첨부
+axios.interceptors.request.use((config) => {
+  const token = localStorage.getItem('authToken');
+  if (token) {
+    config.headers = config.headers || {};
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
 // 401/403 응답 시 자동 세션 아웃 인터셉터
 axios.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && (error.response.status === 401 || error.response.status === 403)) {
       localStorage.removeItem('currentUser');
+      localStorage.removeItem('authToken');
       localStorage.removeItem('loginTimestamp');
       localStorage.removeItem('serverBootId');
       if (window.location.hash !== '#/login' && !window.location.pathname.endsWith('/login')) {

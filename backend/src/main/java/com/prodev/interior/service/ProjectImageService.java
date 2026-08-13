@@ -19,6 +19,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ProjectImageService {
 
+    private static final List<String> ALLOWED_CONTENT_TYPES = List.of(
+            "image/jpeg", "image/png", "image/gif", "image/webp"
+    );
+    private static final long MAX_FILE_SIZE_BYTES = 100L * 1024 * 1024; // 100MB (application.yml max-file-size와 일치)
+
     private final ProjectRepository projectRepository;
     private final ProjectImageRepository projectImageRepository;
     private final FileStorageService fileStorageService;
@@ -31,6 +36,7 @@ public class ProjectImageService {
         List<ProjectImage> savedImages = new ArrayList<>();
 
         for (MultipartFile file : files) {
+            validateImageFile(file);
             try {
                 String uuidFileName = fileStorageService.upload(file);
                 String imageUrl = fileStorageService.getFileUrl(uuidFileName);
@@ -69,5 +75,18 @@ public class ProjectImageService {
         }
 
         projectImageRepository.delete(projectImage);
+    }
+
+    private void validateImageFile(MultipartFile file) {
+        if (file.isEmpty()) {
+            throw new IllegalArgumentException("빈 파일은 업로드할 수 없습니다.");
+        }
+        if (file.getSize() > MAX_FILE_SIZE_BYTES) {
+            throw new IllegalArgumentException("파일 용량은 20MB를 초과할 수 없습니다: " + file.getOriginalFilename());
+        }
+        String contentType = file.getContentType();
+        if (contentType == null || !ALLOWED_CONTENT_TYPES.contains(contentType.toLowerCase())) {
+            throw new IllegalArgumentException("이미지 파일(JPEG, PNG, GIF, WEBP)만 업로드할 수 있습니다: " + file.getOriginalFilename());
+        }
     }
 }

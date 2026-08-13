@@ -62,12 +62,16 @@ export default function MasterData() {
   }, []);
 
   const loadAll = async () => {
-    const [mats, vends, procs] = await Promise.all([fetchMaterials(), fetchVendors(), fetchProcesses()]);
-    setMaterials(mats);
-    setVendors(vends as VendorResponse[]);
-    setProcesses(procs);
-    if (mats.length > 0 && matForm.processId === 1) {
-      setMatForm(f => ({ ...f, processId: procs[0]?.processId ?? 1 }));
+    try {
+      const [mats, vends, procs] = await Promise.all([fetchMaterials(), fetchVendors(), fetchProcesses()]);
+      setMaterials(mats);
+      setVendors(vends as VendorResponse[]);
+      setProcesses(procs);
+      if (mats.length > 0 && matForm.processId === 1) {
+        setMatForm(f => ({ ...f, processId: procs[0]?.processId ?? 1 }));
+      }
+    } catch (error) {
+      console.error('마스터 데이터 로드 실패:', error);
     }
   };
 

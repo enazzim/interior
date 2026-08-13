@@ -1,7 +1,7 @@
 package com.prodev.interior.controller;
 
-import com.prodev.interior.domain.Material;
 import com.prodev.interior.dto.MaterialCreateRequest;
+import com.prodev.interior.dto.MaterialResponse;
 import com.prodev.interior.dto.MaterialUpdateRequest;
 import com.prodev.interior.service.MaterialService;
 import lombok.RequiredArgsConstructor;
@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/materials")
@@ -18,23 +19,26 @@ public class MaterialController {
     private final MaterialService materialService;
 
     @GetMapping
-    public ResponseEntity<List<Material>> getAllMaterials() {
-        return ResponseEntity.ok(materialService.getAllMaterials());
+    public ResponseEntity<List<MaterialResponse>> getAllMaterials() {
+        List<MaterialResponse> materials = materialService.getAllMaterials().stream()
+                .map(MaterialResponse::from)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(materials);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Material> getMaterialById(@PathVariable Long id) {
-        return ResponseEntity.ok(materialService.getMaterialById(id));
+    public ResponseEntity<MaterialResponse> getMaterialById(@PathVariable Long id) {
+        return ResponseEntity.ok(MaterialResponse.from(materialService.getMaterialById(id)));
     }
 
     @PostMapping
-    public ResponseEntity<Material> createMaterial(@RequestBody MaterialCreateRequest request) {
-        return ResponseEntity.ok(materialService.createMaterial(request));
+    public ResponseEntity<MaterialResponse> createMaterial(@RequestBody MaterialCreateRequest request) {
+        return ResponseEntity.ok(MaterialResponse.from(materialService.createMaterial(request)));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Material> updateMaterial(@PathVariable Long id, @RequestBody MaterialUpdateRequest request) {
-        return ResponseEntity.ok(materialService.updateMaterial(id, request));
+    public ResponseEntity<MaterialResponse> updateMaterial(@PathVariable Long id, @RequestBody MaterialUpdateRequest request) {
+        return ResponseEntity.ok(MaterialResponse.from(materialService.updateMaterial(id, request)));
     }
 
     @DeleteMapping("/{id}")

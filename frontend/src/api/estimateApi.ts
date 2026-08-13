@@ -14,6 +14,7 @@ export interface EstimateCreateRequest {
   clientVendorId: number;
   authorUserId: number;
   marginRate?: number; // 사용자가 직접 설정한 마진율
+  vatIncluded?: boolean; // 부가세(VAT) 10% 포함 여부
   items: EstimateItemRequest[];
 }
 
@@ -40,6 +41,9 @@ export interface EstimateResponse {
   clientVendorName?: string;
   totalAmount: number;
   marginRate?: number; // 적용된 마진율
+  vatIncluded?: boolean; // 부가세(VAT) 10% 포함 여부
+  vatAmount?: number; // 부가세 금액
+  grandTotal?: number; // totalAmount + vatAmount (VAT 포함 최종 청구액)
   isFinal?: boolean;
   createdAt: string;
   items: EstimateItemResponse[];

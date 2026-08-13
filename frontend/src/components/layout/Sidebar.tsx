@@ -75,6 +75,7 @@ export default function Sidebar({ isMobileOpen, onClose }: { isMobileOpen?: bool
 
   const handleLogout = () => {
     localStorage.removeItem('currentUser');
+    localStorage.removeItem('authToken');
     localStorage.removeItem('loginTimestamp');
     localStorage.removeItem('serverBootId');
     navigate('/login');

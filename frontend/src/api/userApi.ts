@@ -10,6 +10,7 @@ export interface UserResponse {
 }
 
 export interface LoginResponse {
+  token: string;
   user: UserResponse;
   bootId: string;
   loginTimestamp: number;
@@ -55,6 +56,7 @@ export const loginUser = async (loginId: string, password: string): Promise<Logi
   }
   // 하위 호환성 예외 처리
   return {
+    token: '',
     user: response.data,
     bootId: 'legacy',
     loginTimestamp: Date.now(),

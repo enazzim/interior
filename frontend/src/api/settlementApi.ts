@@ -157,17 +157,32 @@ export interface VendorCreateRequest {
 }
 
 export const createVendor = async (request: VendorCreateRequest): Promise<VendorResponse> => {
-  const response = await axios.post<VendorResponse>(`${API_BASE_URL}/vendors`, request);
-  return response.data;
+  try {
+    const response = await axios.post<VendorResponse>(`${API_BASE_URL}/vendors`, request);
+    return response.data;
+  } catch (error) {
+    console.error('거래처 등록 실패:', error);
+    throw error;
+  }
 };
 
 export const updateVendor = async (vendorId: number, request: VendorCreateRequest): Promise<VendorResponse> => {
-  const response = await axios.put<VendorResponse>(`${API_BASE_URL}/vendors/${vendorId}`, request);
-  return response.data;
+  try {
+    const response = await axios.put<VendorResponse>(`${API_BASE_URL}/vendors/${vendorId}`, request);
+    return response.data;
+  } catch (error) {
+    console.error('거래처 수정 실패:', error);
+    throw error;
+  }
 };
 
 export const deleteVendor = async (vendorId: number): Promise<void> => {
-  await axios.delete(`${API_BASE_URL}/vendors/${vendorId}`);
+  try {
+    await axios.delete(`${API_BASE_URL}/vendors/${vendorId}`);
+  } catch (error) {
+    console.error('거래처 삭제 실패:', error);
+    throw error;
+  }
 };
 
 // ─── 공정 CRUD ────────────────────────────────────────────────
@@ -178,16 +193,31 @@ export interface ProcessCreateRequest {
 }
 
 export const createProcess = async (request: ProcessCreateRequest): Promise<ProcessResponse> => {
-  const response = await axios.post<ProcessResponse>(`${API_BASE_URL}/processes`, request);
-  return response.data;
+  try {
+    const response = await axios.post<ProcessResponse>(`${API_BASE_URL}/processes`, request);
+    return response.data;
+  } catch (error) {
+    console.error('공정 등록 실패:', error);
+    throw error;
+  }
 };
 
 export const updateProcess = async (processId: number, request: ProcessCreateRequest): Promise<ProcessResponse> => {
-  const response = await axios.put<ProcessResponse>(`${API_BASE_URL}/processes/${processId}`, request);
-  return response.data;
+  try {
+    const response = await axios.put<ProcessResponse>(`${API_BASE_URL}/processes/${processId}`, request);
+    return response.data;
+  } catch (error) {
+    console.error('공정 수정 실패:', error);
+    throw error;
+  }
 };
 
 export const deleteProcess = async (processId: number): Promise<void> => {
-  await axios.delete(`${API_BASE_URL}/processes/${processId}`);
+  try {
+    await axios.delete(`${API_BASE_URL}/processes/${processId}`);
+  } catch (error) {
+    console.error('공정 삭제 실패:', error);
+    throw error;
+  }
 };
 

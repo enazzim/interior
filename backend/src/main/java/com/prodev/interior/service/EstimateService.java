@@ -22,7 +22,6 @@ public class EstimateService {
     private final MaterialRepository materialRepository;
     private final UserRepository userRepository;
     private final VendorRepository vendorRepository;
-    private final CompanyRepository companyRepository;
 
     private static final double DEFAULT_MARGIN_RATE = 0.20; // 20% 마진율
 
@@ -31,31 +30,8 @@ public class EstimateService {
         // 1. 엔티티 조회
         Project project = projectRepository.findById(request.getProjectId())
                 .orElseThrow(() -> new IllegalArgumentException("Invalid project ID"));
-        User user = userRepository.findById(request.getAuthorUserId()).orElse(null);
-        if (user == null) {
-            user = userRepository.findAll().stream().findFirst().orElse(null);
-            if (user == null) {
-                Company company = companyRepository.findAll().stream().findFirst().orElse(null);
-                if (company == null) {
-                    company = Company.builder()
-                            .companyName("기본 회사")
-                            .businessNumber("000-00-00000")
-                            .ceoName("관리자")
-                            .address("기본 주소")
-                            .subscriptionPlan("LITE")
-                            .build();
-                    company = companyRepository.save(company);
-                }
-                user = User.builder()
-                        .company(company)
-                        .username("관리자")
-                        .loginId("admin")
-                        .password("admin123")
-                        .role("ADMIN")
-                        .build();
-                user = userRepository.save(user);
-            }
-        }
+        User user = userRepository.findById(request.getAuthorUserId())
+                .orElseThrow(() -> new IllegalArgumentException("작성자 정보를 찾을 수 없습니다. 먼저 사용자를 등록해주세요."));
         Vendor clientVendor = request.getClientVendorId() != null ? 
                 vendorRepository.findById(request.getClientVendorId()).orElse(null) : null;
 
@@ -75,6 +51,7 @@ public class EstimateService {
         estimate = estimateRepository.save(estimate);
 
         int totalAmount = 0;
+        int materialOnlySubtotal = 0; // VAT 과세 대상: 자재비만 누적 (노무비·마진 제외)
 
         // 4. 견적 항목(Item) 자동 계산 및 저장
         for (EstimateCreateRequest.EstimateItemRequest itemReq : request.getItems()) {
@@ -109,16 +86,25 @@ public class EstimateService {
                     .build();
             estimateItemRepository.save(estimateItem);
 
-            totalAmount += (int) (customerUnitPrice * calculatedQty);
+            int itemAmount = (int) (customerUnitPrice * calculatedQty);
+            totalAmount += itemAmount;
+            if (material.getItemType() != com.prodev.interior.domain.ItemType.LABOR) {
+                materialOnlySubtotal += itemAmount;
+            }
         }
 
         // 마진율을 전체 합계에 일괄 적용
         totalAmount = (int) (totalAmount * (1 + marginRate));
 
+        // 부가세(VAT) 10% 계산: 노무비·마진은 과세 대상에서 제외하고 순수 자재비에만 적용 (요청 시에만)
+        boolean vatIncluded = Boolean.TRUE.equals(request.getVatIncluded());
+        int vatAmount = vatIncluded ? Math.round(materialOnlySubtotal * 0.10f) : 0;
+
         // 총 금액 업데이트 및 DB 반영
         estimate.updateTotalAmount(totalAmount);
+        estimate.updateVat(vatIncluded, vatAmount);
         estimateRepository.save(estimate);
-        
+
         return convertToResponse(estimate);
     }
 
@@ -135,6 +121,14 @@ public class EstimateService {
         Estimate estimate = estimateRepository.findById(estimateId)
                 .orElseThrow(() -> new IllegalArgumentException("견적서를 찾을 수 없습니다: " + estimateId));
         return convertToResponse(estimate);
+    }
+
+    @Transactional
+    public void deleteEstimate(Long estimateId) {
+        Estimate estimate = estimateRepository.findById(estimateId)
+                .orElseThrow(() -> new IllegalArgumentException("견적서를 찾을 수 없습니다: " + estimateId));
+        estimateItemRepository.deleteByEstimateEstimateId(estimateId);
+        estimateRepository.delete(estimate);
     }
 
     private EstimateResponse convertToResponse(Estimate estimate) {
@@ -156,6 +150,8 @@ public class EstimateService {
                 .collect(Collectors.toList());
 
         com.prodev.interior.domain.Company comp = estimate.getProject().getCompany();
+        boolean vatIncluded = Boolean.TRUE.equals(estimate.getVatIncluded());
+        int vatAmount = estimate.getVatAmount() != null ? estimate.getVatAmount() : 0;
 
         return EstimateResponse.builder()
                 .estimateId(estimate.getEstimateId())
@@ -166,6 +162,9 @@ public class EstimateService {
                 .version(estimate.getVersion())
                 .totalAmount(estimate.getTotalAmount())
                 .marginRate(estimate.getMarginRate() != null ? estimate.getMarginRate() * 100.0 : 20.0)
+                .vatIncluded(vatIncluded)
+                .vatAmount(vatAmount)
+                .grandTotal(estimate.getTotalAmount() + vatAmount)
                 .createdAt(estimate.getCreatedAt())
                 .companyName(comp != null ? comp.getCompanyName() : null)
                 .companyBusinessNumber(comp != null ? comp.getBusinessNumber() : null)
