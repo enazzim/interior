@@ -250,6 +250,7 @@ export default function EstimateBuilder() {
           })
           .filter(Boolean) as CartItem[];
         setCart(loadedCart);
+        setEstimateResult(est);
         if (est.clientVendorId) {
           setSelectedVendorId(est.clientVendorId);
         }
@@ -579,6 +580,10 @@ export default function EstimateBuilder() {
                             <span style={{ fontWeight: 600 }}>{Math.ceil(item.calculatedQty)} {item.distributionUnit || 'Box'}</span>
                           </div>
                         )}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                          <span>적용 단가:</span>
+                          <span style={{ fontWeight: 600 }}>₩ {item.customerUnitPrice.toLocaleString()} / {isLabor ? (item.distributionUnit || '품') : (item.distributionUnit || 'Box')}</span>
+                        </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                           <span>항목 합계 금액 (원가):</span>
                           <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>₩ {itemTotalAmount.toLocaleString()}</span>
