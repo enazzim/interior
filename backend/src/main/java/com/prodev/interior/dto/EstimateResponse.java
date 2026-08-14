@@ -33,6 +33,7 @@ public class EstimateResponse {
     private String companyCeoName;
 
     private List<EstimateItemResponse> items;
+    private List<ExtraCostResponse> extraCosts; // 철거비/운반비 등 추가경비
 
     @Data
     @Builder
@@ -48,5 +49,16 @@ public class EstimateResponse {
         private Integer customerUnitPrice; // 고객 청구 단가
         private String specification; // 자재 규격
         private String itemType; // MATERIAL, LABOR
+        private Boolean vatApplicable; // 이 항목의 VAT 과세 대상 여부
+    }
+
+    @Data
+    @Builder
+    public static class ExtraCostResponse {
+        private Long extraCostId;
+        private Long commonCodeId;
+        private String categoryName; // 공통코드의 codeValue (예: 철거비)
+        private Integer amount;
+        private Boolean vatApplicable;
     }
 }

@@ -34,4 +34,7 @@ public class MaterialUpdateRequest {
 
     private String specification;
     private com.prodev.interior.domain.ItemType itemType;
+
+    // 이 항목의 VAT 과세 여부. 비워두면 자재=과세/노무=비과세로 기본 적용된다.
+    private Boolean vatApplicable;
 }

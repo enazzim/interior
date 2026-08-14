@@ -32,10 +32,12 @@ class EstimateServiceTest {
 
     @Mock private EstimateRepository estimateRepository;
     @Mock private EstimateItemRepository estimateItemRepository;
+    @Mock private EstimateExtraCostRepository estimateExtraCostRepository;
     @Mock private ProjectRepository projectRepository;
     @Mock private MaterialRepository materialRepository;
     @Mock private UserRepository userRepository;
     @Mock private VendorRepository vendorRepository;
+    @Mock private CommonCodeRepository commonCodeRepository;
 
     @InjectMocks
     private EstimateService estimateService;
@@ -70,6 +72,7 @@ class EstimateServiceTest {
                 .purchasePrice(35000)
                 .laborPrice(0)
                 .itemType(ItemType.MATERIAL)
+                .vatApplicable(true) // 자재비: VAT 과세 대상
                 .build();
 
         laborMaterial = Material.builder()
@@ -81,11 +84,13 @@ class EstimateServiceTest {
                 .purchasePrice(0)
                 .laborPrice(250000)
                 .itemType(ItemType.LABOR)
+                .vatApplicable(false) // 노무비: VAT 비과세
                 .build();
 
         // 일부 테스트(예: 조기 예외 발생)는 save()까지 도달하지 않으므로 lenient로 완화한다
         lenient().when(estimateRepository.save(any(Estimate.class))).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(estimateItemRepository.save(any(EstimateItem.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(estimateExtraCostRepository.save(any(EstimateExtraCost.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
     private EstimateCreateRequest.EstimateItemRequest item(Long materialId, double inputArea) {
@@ -93,6 +98,13 @@ class EstimateServiceTest {
         item.setMaterialId(materialId);
         item.setInputArea(inputArea);
         return item;
+    }
+
+    private EstimateCreateRequest.ExtraCostItemRequest extraCost(Long commonCodeId, int amount) {
+        EstimateCreateRequest.ExtraCostItemRequest ec = new EstimateCreateRequest.ExtraCostItemRequest();
+        ec.setCommonCodeId(commonCodeId);
+        ec.setAmount(amount);
+        return ec;
     }
 
     @Test
@@ -141,6 +153,67 @@ class EstimateServiceTest {
         assertThat(response.getVatIncluded()).isTrue();
         assertThat(response.getVatAmount()).isEqualTo(24500);
         assertThat(response.getGrandTotal()).isEqualTo(918500);
+    }
+
+    @Test
+    @DisplayName("추가경비: 비과세 항목은 마진 적용 후 총액에는 더해지지만 VAT 대상에서는 제외된다")
+    void createEstimate_withExtraCosts_nonVatCategory() {
+        when(projectRepository.findById(1L)).thenReturn(Optional.of(project));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(author));
+        when(materialRepository.findById(1L)).thenReturn(Optional.of(tileMaterial));
+
+        CommonCode demolition = CommonCode.builder()
+                .codeId(1L).codeGroup("EST_EXTRA_COST_TYPE").codeKey("DEMOLITION").codeValue("철거비")
+                .sortOrder(1).vatApplicable(false)
+                .build();
+        when(commonCodeRepository.findById(1L)).thenReturn(Optional.of(demolition));
+
+        EstimateCreateRequest request = new EstimateCreateRequest();
+        request.setProjectId(1L);
+        request.setAuthorUserId(1L);
+        request.setMarginRate(20.0);
+        request.setVatIncluded(true);
+        request.setItems(List.of(item(1L, 10.0)));
+        request.setExtraCosts(List.of(extraCost(1L, 100000)));
+
+        EstimateResponse response = estimateService.createEstimate(request);
+
+        // 자재비 245,000 + 철거비 100,000 = 345,000 -> 마진 20% -> 414,000
+        assertThat(response.getTotalAmount()).isEqualTo(414000);
+        // VAT는 자재비(245,000)에만 적용, 철거비는 vatApplicable=false라 제외 -> 24,500
+        assertThat(response.getVatAmount()).isEqualTo(24500);
+        assertThat(response.getExtraCosts()).hasSize(1);
+        assertThat(response.getExtraCosts().get(0).getCategoryName()).isEqualTo("철거비");
+        assertThat(response.getExtraCosts().get(0).getAmount()).isEqualTo(100000);
+    }
+
+    @Test
+    @DisplayName("추가경비: VAT 과세 항목으로 등록되면 그 금액도 VAT 대상에 포함된다")
+    void createEstimate_withExtraCosts_vatCategory() {
+        when(projectRepository.findById(1L)).thenReturn(Optional.of(project));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(author));
+        when(materialRepository.findById(1L)).thenReturn(Optional.of(tileMaterial));
+
+        CommonCode facility = CommonCode.builder()
+                .codeId(4L).codeGroup("EST_EXTRA_COST_TYPE").codeKey("FACILITY").codeValue("설비비")
+                .sortOrder(4).vatApplicable(true)
+                .build();
+        when(commonCodeRepository.findById(4L)).thenReturn(Optional.of(facility));
+
+        EstimateCreateRequest request = new EstimateCreateRequest();
+        request.setProjectId(1L);
+        request.setAuthorUserId(1L);
+        request.setMarginRate(0.0);
+        request.setVatIncluded(true);
+        request.setItems(List.of(item(1L, 10.0)));
+        request.setExtraCosts(List.of(extraCost(4L, 50000)));
+
+        EstimateResponse response = estimateService.createEstimate(request);
+
+        // 마진 0% -> 총액 = 자재비 245,000 + 설비비 50,000 = 295,000
+        assertThat(response.getTotalAmount()).isEqualTo(295000);
+        // VAT 과세 대상 = 자재비 245,000 + 설비비 50,000 = 295,000 -> 10% = 29,500
+        assertThat(response.getVatAmount()).isEqualTo(29500);
     }
 
     @Test

@@ -281,6 +281,7 @@ public class EstimateController {
                 long totalSupplyAmt = 0;
                 long totalTaxAmt = 0;
                 int itemsCount = estimate.getItems().size();
+                int extraCostsCount = estimate.getExtraCosts() != null ? estimate.getExtraCosts().size() : 0;
 
                 for (int rIdx = 0; rIdx < maxDataRows; rIdx++) {
                     org.apache.poi.xssf.usermodel.XSSFRow row = sheet.createRow(dataStartRow + rIdx);
@@ -311,18 +312,40 @@ public class EstimateController {
                         c3.setCellValue(item.getCustomerUnitPrice());
                         
                         // 공급가액, 세액 계산 (totalAmount는 부가세 미포함 금액이므로 rowTotal 자체가 공급가액)
-                        // 노무비(LABOR)는 부가세 과세 대상에서 제외 — 순수 자재비에만 VAT 적용
-                        boolean isLaborItem = "LABOR".equals(item.getItemType());
+                        // 항목별로 등록된 vatApplicable 여부에 따라 VAT 적용 (itemType 하드코딩 아님)
+                        boolean rowVatApplicable = Boolean.TRUE.equals(item.getVatApplicable());
                         long rowTotal = (long) item.getCustomerUnitPrice() * qty;
                         long supplyAmt = rowTotal;
-                        long taxAmt = (vatIncluded && !isLaborItem) ? Math.round(rowTotal * 0.10) : 0;
+                        long taxAmt = (vatIncluded && rowVatApplicable) ? Math.round(rowTotal * 0.10) : 0;
 
                         c4.setCellValue(supplyAmt);
                         c5.setCellValue(taxAmt);
 
                         totalSupplyAmt += supplyAmt;
                         totalTaxAmt += taxAmt;
-                    } else if (rIdx == itemsCount && estimate.getMarginRate() != null && estimate.getMarginRate() > 0) {
+                    } else if (rIdx < itemsCount + extraCostsCount) {
+                        EstimateResponse.ExtraCostResponse extraCost = estimate.getExtraCosts().get(rIdx - itemsCount);
+                        c2.setCellStyle(borderRightNumeric);
+                        c3.setCellStyle(borderRightNumeric);
+                        c4.setCellStyle(borderRightNumeric);
+                        c5.setCellStyle(borderRightNumeric);
+
+                        c0.setCellValue(extraCost.getCategoryName());
+                        c1.setCellValue("");
+                        c2.setCellValue(1);
+                        int extraAmount = extraCost.getAmount() != null ? extraCost.getAmount() : 0;
+                        c3.setCellValue(extraAmount);
+
+                        boolean rowVatApplicable = Boolean.TRUE.equals(extraCost.getVatApplicable());
+                        long supplyAmt = extraAmount;
+                        long taxAmt = (vatIncluded && rowVatApplicable) ? Math.round(extraAmount * 0.10) : 0;
+
+                        c4.setCellValue(supplyAmt);
+                        c5.setCellValue(taxAmt);
+
+                        totalSupplyAmt += supplyAmt;
+                        totalTaxAmt += taxAmt;
+                    } else if (rIdx == itemsCount + extraCostsCount && estimate.getMarginRate() != null && estimate.getMarginRate() > 0) {
                         c2.setCellStyle(borderRightNumeric);
                         c3.setCellStyle(borderRightNumeric);
                         c4.setCellStyle(borderRightNumeric);

@@ -17,6 +17,7 @@ public class MaterialResponse {
     private ProcessResponse process;
     private String specification;
     private String itemType;
+    private Boolean vatApplicable;
 
     public static MaterialResponse from(Material material) {
         return MaterialResponse.builder()
@@ -30,6 +31,7 @@ public class MaterialResponse {
                 .process(ProcessResponse.from(material.getProcess()))
                 .specification(material.getSpecification())
                 .itemType(material.getItemType() != null ? material.getItemType().name() : null)
+                .vatApplicable(material.getVatApplicable())
                 .build();
     }
 }

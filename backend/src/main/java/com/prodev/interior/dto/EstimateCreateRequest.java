@@ -27,6 +27,9 @@ public class EstimateCreateRequest {
     @Valid
     private List<EstimateItemRequest> items;
 
+    @Valid
+    private List<ExtraCostItemRequest> extraCosts; // 철거비/운반비 등 추가경비 (선택)
+
     @Data
     public static class EstimateItemRequest {
         @NotNull(message = "자재 ID는 필수입니다.")
@@ -35,5 +38,15 @@ public class EstimateCreateRequest {
         @NotNull(message = "면적/수량은 필수입니다.")
         @Positive(message = "면적/수량은 0보다 커야 합니다.")
         private Double inputArea; // 현장 실측 면적 (㎡)
+    }
+
+    @Data
+    public static class ExtraCostItemRequest {
+        @NotNull(message = "추가경비 항목은 필수입니다.")
+        private Long commonCodeId;
+
+        @NotNull(message = "추가경비 금액은 필수입니다.")
+        @jakarta.validation.constraints.PositiveOrZero(message = "추가경비 금액은 0 이상이어야 합니다.")
+        private Integer amount;
     }
 }

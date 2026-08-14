@@ -41,13 +41,30 @@ export default function Sidebar({ isMobileOpen, onClose }: { isMobileOpen?: bool
 
     // 1. 8시간 세션 타임아웃 검증 (8시간 = 28,800,000ms)
     const SESSION_TIMEOUT_MS = 8 * 60 * 60 * 1000;
+    let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+    let expiryBackupInterval: ReturnType<typeof setInterval> | undefined;
+
     if (loginTimestampStr) {
-      const elapsed = Date.now() - Number(loginTimestampStr);
-      if (elapsed > SESSION_TIMEOUT_MS) {
+      const loginTimestamp = Number(loginTimestampStr);
+      const remaining = SESSION_TIMEOUT_MS - (Date.now() - loginTimestamp);
+      if (remaining <= 0) {
         alert('로그인 세션 만료 시간이 지났습니다 (8시간). 다시 로그인해 주세요.');
         handleLogout();
         return;
       }
+
+      // 능동 감시: 이 화면에 아무 조작 없이 머물러 있어도(다른 API 호출이 없어도) 만료 시각에 자동 로그아웃된다.
+      const expireNow = () => {
+        alert('로그인 세션이 만료되었습니다 (8시간). 다시 로그인해 주세요.');
+        handleLogout();
+      };
+      expiryTimer = setTimeout(expireNow, remaining);
+      // setTimeout은 브라우저가 백그라운드 탭을 절전 처리할 때 지연될 수 있으므로 1분 간격으로 재확인한다.
+      expiryBackupInterval = setInterval(() => {
+        if (Date.now() - loginTimestamp >= SESSION_TIMEOUT_MS) {
+          expireNow();
+        }
+      }, 60 * 1000);
     }
 
     try {
@@ -71,6 +88,11 @@ export default function Sidebar({ isMobileOpen, onClose }: { isMobileOpen?: bool
       .catch((err) => {
         console.warn('서버 세션 상태 검증 실패:', err);
       });
+
+    return () => {
+      if (expiryTimer) clearTimeout(expiryTimer);
+      if (expiryBackupInterval) clearInterval(expiryBackupInterval);
+    };
   }, []);
 
   const handleLogout = () => {

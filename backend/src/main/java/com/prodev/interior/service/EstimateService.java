@@ -19,10 +19,12 @@ public class EstimateService {
 
     private final EstimateRepository estimateRepository;
     private final EstimateItemRepository estimateItemRepository;
+    private final EstimateExtraCostRepository estimateExtraCostRepository;
     private final ProjectRepository projectRepository;
     private final MaterialRepository materialRepository;
     private final UserRepository userRepository;
     private final VendorRepository vendorRepository;
+    private final CommonCodeRepository commonCodeRepository;
 
     private static final double DEFAULT_MARGIN_RATE = 0.20; // 20% 마진율
 
@@ -51,9 +53,10 @@ public class EstimateService {
                 .build();
         estimate = estimateRepository.save(estimate);
 
-        int totalAmount = 0;
-        int materialOnlySubtotal = 0; // VAT 과세 대상: 자재비만 누적 (노무비·마진 제외)
+        int preMarginSubtotal = 0; // 자재비+노무비+추가경비 세전 합계 (마진 적용 대상)
+        int vatBase = 0; // VAT 과세 대상 금액: 항목별 vatApplicable=true 인 것만 누적 (마진 제외)
         List<EstimateItem> savedItems = new ArrayList<>();
+        List<EstimateExtraCost> savedExtraCosts = new ArrayList<>();
 
         // 4. 견적 항목(Item) 자동 계산 및 저장
         for (EstimateCreateRequest.EstimateItemRequest itemReq : request.getItems()) {
@@ -90,25 +93,47 @@ public class EstimateService {
             savedItems.add(estimateItem);
 
             int itemAmount = (int) (customerUnitPrice * calculatedQty);
-            totalAmount += itemAmount;
-            if (material.getItemType() != com.prodev.interior.domain.ItemType.LABOR) {
-                materialOnlySubtotal += itemAmount;
+            preMarginSubtotal += itemAmount;
+            if (Boolean.TRUE.equals(material.getVatApplicable())) {
+                vatBase += itemAmount;
             }
         }
 
-        // 마진율을 전체 합계에 일괄 적용
-        totalAmount = (int) (totalAmount * (1 + marginRate));
+        // 5. 추가경비(철거비/운반비 등) 자동 계산 및 저장
+        if (request.getExtraCosts() != null) {
+            for (EstimateCreateRequest.ExtraCostItemRequest ecReq : request.getExtraCosts()) {
+                CommonCode commonCode = commonCodeRepository.findById(ecReq.getCommonCodeId())
+                        .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 추가경비 항목입니다: " + ecReq.getCommonCodeId()));
+                int amount = ecReq.getAmount() != null ? ecReq.getAmount() : 0;
 
-        // 부가세(VAT) 10% 계산: 노무비·마진은 과세 대상에서 제외하고 순수 자재비에만 적용 (요청 시에만)
+                EstimateExtraCost extraCost = EstimateExtraCost.builder()
+                        .estimate(estimate)
+                        .commonCode(commonCode)
+                        .amount(amount)
+                        .build();
+                estimateExtraCostRepository.save(extraCost);
+                savedExtraCosts.add(extraCost);
+
+                preMarginSubtotal += amount;
+                if (Boolean.TRUE.equals(commonCode.getVatApplicable())) {
+                    vatBase += amount;
+                }
+            }
+        }
+
+        // 마진율을 전체 합계(자재비+노무비+추가경비)에 일괄 적용
+        int totalAmount = (int) (preMarginSubtotal * (1 + marginRate));
+
+        // 부가세(VAT) 10% 계산: vatApplicable=true 인 항목(자재/추가경비)에만 적용, 마진은 항상 제외 (요청 시에만)
         boolean vatIncluded = Boolean.TRUE.equals(request.getVatIncluded());
-        int vatAmount = vatIncluded ? Math.round(materialOnlySubtotal * 0.10f) : 0;
+        int vatAmount = vatIncluded ? Math.round(vatBase * 0.10f) : 0;
 
         // 총 금액 업데이트 및 DB 반영
         estimate.updateTotalAmount(totalAmount);
         estimate.updateVat(vatIncluded, vatAmount);
         estimateRepository.save(estimate);
 
-        return convertToResponse(estimate, savedItems);
+        return convertToResponse(estimate, savedItems, savedExtraCosts);
     }
 
     @Transactional(readOnly = true)
@@ -123,8 +148,15 @@ public class EstimateService {
         Map<Long, List<EstimateItem>> itemsByEstimateId = allItems.stream()
                 .collect(Collectors.groupingBy(item -> item.getEstimate().getEstimateId()));
 
+        List<EstimateExtraCost> allExtraCosts = estimateExtraCostRepository.findByEstimateEstimateIdInWithCommonCode(estimateIds);
+        Map<Long, List<EstimateExtraCost>> extraCostsByEstimateId = allExtraCosts.stream()
+                .collect(Collectors.groupingBy(ec -> ec.getEstimate().getEstimateId()));
+
         return estimates.stream()
-                .map(estimate -> convertToResponse(estimate, itemsByEstimateId.getOrDefault(estimate.getEstimateId(), List.of())))
+                .map(estimate -> convertToResponse(
+                        estimate,
+                        itemsByEstimateId.getOrDefault(estimate.getEstimateId(), List.of()),
+                        extraCostsByEstimateId.getOrDefault(estimate.getEstimateId(), List.of())))
                 .collect(Collectors.toList());
     }
 
@@ -133,18 +165,20 @@ public class EstimateService {
         Estimate estimate = estimateRepository.findById(estimateId)
                 .orElseThrow(() -> new IllegalArgumentException("견적서를 찾을 수 없습니다: " + estimateId));
         List<EstimateItem> items = estimateItemRepository.findByEstimateEstimateIdInWithMaterial(List.of(estimateId));
-        return convertToResponse(estimate, items);
+        List<EstimateExtraCost> extraCosts = estimateExtraCostRepository.findByEstimateEstimateIdInWithCommonCode(List.of(estimateId));
+        return convertToResponse(estimate, items, extraCosts);
     }
 
     @Transactional
     public void deleteEstimate(Long estimateId) {
         Estimate estimate = estimateRepository.findById(estimateId)
                 .orElseThrow(() -> new IllegalArgumentException("견적서를 찾을 수 없습니다: " + estimateId));
+        estimateExtraCostRepository.deleteByEstimateEstimateId(estimateId);
         estimateItemRepository.deleteByEstimateEstimateId(estimateId);
         estimateRepository.delete(estimate);
     }
 
-    private EstimateResponse convertToResponse(Estimate estimate, List<EstimateItem> items) {
+    private EstimateResponse convertToResponse(Estimate estimate, List<EstimateItem> items, List<EstimateExtraCost> extraCosts) {
         List<EstimateResponse.EstimateItemResponse> itemResponses = items.stream()
                 .map(item -> EstimateResponse.EstimateItemResponse.builder()
                         .itemId(item.getItemId())
@@ -158,6 +192,17 @@ public class EstimateService {
                         .customerUnitPrice(item.getCustomerUnitPrice())
                         .specification(item.getMaterial().getSpecification())
                         .itemType(item.getMaterial().getItemType() != null ? item.getMaterial().getItemType().name() : "MATERIAL")
+                        .vatApplicable(item.getMaterial().getVatApplicable())
+                        .build())
+                .collect(Collectors.toList());
+
+        List<EstimateResponse.ExtraCostResponse> extraCostResponses = extraCosts.stream()
+                .map(ec -> EstimateResponse.ExtraCostResponse.builder()
+                        .extraCostId(ec.getExtraCostId())
+                        .commonCodeId(ec.getCommonCode().getCodeId())
+                        .categoryName(ec.getCommonCode().getCodeValue())
+                        .amount(ec.getAmount())
+                        .vatApplicable(ec.getCommonCode().getVatApplicable())
                         .build())
                 .collect(Collectors.toList());
 
@@ -188,6 +233,7 @@ public class EstimateService {
                 .companyBusinessItem(comp != null ? comp.getBusinessItem() : null)
                 .companyCeoName(comp != null ? comp.getCeoName() : null)
                 .items(itemResponses)
+                .extraCosts(extraCostResponses)
                 .build();
     }
 }

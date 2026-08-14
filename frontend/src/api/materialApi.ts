@@ -18,6 +18,7 @@ export interface MaterialResponse {
   process: ProcessResponse;
   specification?: string;
   itemType?: 'MATERIAL' | 'LABOR';
+  vatApplicable?: boolean;
 }
 
 export interface MaterialCreateRequest {
@@ -30,6 +31,7 @@ export interface MaterialCreateRequest {
   processId: number;
   specification?: string;
   itemType?: 'MATERIAL' | 'LABOR';
+  vatApplicable?: boolean;
 }
 
 export interface MaterialUpdateRequest {
@@ -42,6 +44,7 @@ export interface MaterialUpdateRequest {
   processId: number;
   specification?: string;
   itemType?: 'MATERIAL' | 'LABOR';
+  vatApplicable?: boolean;
 }
 
 export const fetchMaterials = async (): Promise<MaterialResponse[]> => {

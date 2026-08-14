@@ -7,6 +7,11 @@ export interface EstimateItemRequest {
   inputArea: number; // 입력된 ㎡
 }
 
+export interface ExtraCostItemRequest {
+  commonCodeId: number;
+  amount: number;
+}
+
 export interface EstimateCreateRequest {
   projectId: number;
   clientVendorId: number;
@@ -14,6 +19,7 @@ export interface EstimateCreateRequest {
   marginRate?: number; // 사용자가 직접 설정한 마진율
   vatIncluded?: boolean; // 부가세(VAT) 10% 포함 여부
   items: EstimateItemRequest[];
+  extraCosts?: ExtraCostItemRequest[]; // 철거비/운반비 등 추가경비
 }
 
 // Response DTO
@@ -29,6 +35,15 @@ export interface EstimateItemResponse {
   itemType?: string;
   distributionUnit?: string;
   specification?: string;
+  vatApplicable?: boolean;
+}
+
+export interface ExtraCostResponse {
+  extraCostId: number;
+  commonCodeId: number;
+  categoryName: string;
+  amount: number;
+  vatApplicable?: boolean;
 }
 
 export interface EstimateResponse {
@@ -45,6 +60,7 @@ export interface EstimateResponse {
   isFinal?: boolean;
   createdAt: string;
   items: EstimateItemResponse[];
+  extraCosts?: ExtraCostResponse[];
 }
 
 // 스마트 견적 생성 API 호출 함수

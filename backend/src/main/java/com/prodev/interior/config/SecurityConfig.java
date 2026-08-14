@@ -31,10 +31,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/users/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/users/session-check").permitAll()
                 .requestMatchers(HttpMethod.GET, "/images/**").permitAll()
-                // 사용자 계정 관리, 마스터 데이터(자재/거래처/공정) 변경은 ADMIN 전용
-                .requestMatchers(HttpMethod.POST, "/api/users/**", "/api/materials/**", "/api/vendors/**", "/api/processes/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/users/**", "/api/materials/**", "/api/vendors/**", "/api/processes/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/users/**", "/api/materials/**", "/api/vendors/**", "/api/processes/**").hasRole("ADMIN")
+                // 사용자 계정 관리, 마스터 데이터(자재/거래처/공정/공통코드) 변경은 ADMIN 전용
+                .requestMatchers(HttpMethod.POST, "/api/users/**", "/api/materials/**", "/api/vendors/**", "/api/processes/**", "/api/common-codes/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/users/**", "/api/materials/**", "/api/vendors/**", "/api/processes/**", "/api/common-codes/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/users/**", "/api/materials/**", "/api/vendors/**", "/api/processes/**", "/api/common-codes/**").hasRole("ADMIN")
                 // 그 외 API는 로그인한 사용자면 누구나 호출 가능
                 .anyRequest().authenticated()
             )
