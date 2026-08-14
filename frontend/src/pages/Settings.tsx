@@ -5,6 +5,7 @@ import { fetchAllUsers, createUser, updateUser, deleteUser } from '../api/userAp
 import type { UserResponse, UserCreateRequest } from '../api/userApi';
 import { fetchCompany, updateCompany } from '../api/companyApi';
 import type { CompanyResponse, CompanyUpdateRequest } from '../api/companyApi';
+import { getErrorMessage } from '../api/apiClient';
 
 type Tab = 'users' | 'company';
 
@@ -55,8 +56,12 @@ export default function Settings() {
   }, []);
 
   const loadUsers = async () => {
-    const data = await fetchAllUsers();
-    setUsers(data);
+    try {
+      const data = await fetchAllUsers();
+      setUsers(data);
+    } catch (error) {
+      console.error('사용자 목록 조회 실패:', error);
+    }
   };
 
   const loadCompany = async () => {
@@ -117,7 +122,7 @@ export default function Settings() {
       loadUsers();
     } catch (error) {
       console.error(error);
-      alert("직원 정보 저장 중 오류가 발생했습니다. 아이디 중복 등을 확인하세요.");
+      alert(getErrorMessage(error, "직원 정보 저장 중 오류가 발생했습니다."));
     }
   };
 
@@ -129,7 +134,7 @@ export default function Settings() {
         alert('직원 계정이 정상 삭제되었습니다.');
       } catch (error) {
         console.error(error);
-        alert('직원 계정 삭제에 실패했습니다. (관리자 권한 또는 네트워크 상태를 확인하세요)');
+        alert(getErrorMessage(error, '직원 계정 삭제에 실패했습니다.'));
       }
     }
   };
@@ -137,10 +142,15 @@ export default function Settings() {
   // ─── 회사 정보 핸들러 ────────────────────────────────────
   const handleSaveCompany = async (e: React.FormEvent) => {
     e.preventDefault();
-    await updateCompany(1, companyForm);
-    setCompanySaved(true);
-    setTimeout(() => setCompanySaved(false), 2500);
-    loadCompany();
+    try {
+      await updateCompany(1, companyForm);
+      setCompanySaved(true);
+      setTimeout(() => setCompanySaved(false), 2500);
+      loadCompany();
+    } catch (error) {
+      console.error(error);
+      alert(getErrorMessage(error, "회사 정보 저장 중 오류가 발생했습니다."));
+    }
   };
 
   // ─── 스타일 ──────────────────────────────────────────────

@@ -21,6 +21,7 @@ export default function Login() {
     try {
       const res = await loginUser(loginId, password);
       localStorage.setItem('currentUser', JSON.stringify(res.user));
+      localStorage.setItem('authToken', res.token || '');
       localStorage.setItem('loginTimestamp', (res.loginTimestamp || Date.now()).toString());
       localStorage.setItem('serverBootId', res.bootId || '');
       navigate('/');

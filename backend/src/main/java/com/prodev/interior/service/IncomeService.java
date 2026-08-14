@@ -1,5 +1,6 @@
 package com.prodev.interior.service;
 
+import com.prodev.interior.domain.Estimate;
 import com.prodev.interior.domain.Income;
 import com.prodev.interior.domain.Project;
 import com.prodev.interior.dto.IncomeDTO;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -64,17 +66,26 @@ public class IncomeService {
                 })
                 .collect(Collectors.toList());
 
+        // N+1 방지: 프로젝트마다 개별 조회하던 견적/수입 내역을 대상 프로젝트 전체 기준 한 번씩만 조회
+        List<Long> clientProjectIds = clientProjects.stream().map(Project::getProjectId).collect(Collectors.toList());
+        Map<Long, List<Estimate>> estimatesByProject = estimateRepository
+                .findByProjectProjectIdInOrderByCreatedAtDesc(clientProjectIds).stream()
+                .collect(Collectors.groupingBy(e -> e.getProject().getProjectId()));
+        Map<Long, List<Income>> incomesByProject = incomeRepository
+                .findByProjectProjectIdIn(clientProjectIds).stream()
+                .collect(Collectors.groupingBy(i -> i.getProject().getProjectId()));
+
         for (Project p : clientProjects) {
             if (remAmount <= 0 && remDiscount <= 0) {
                 break;
             }
 
             // 이 현장의 최종 견적액
-            List<com.prodev.interior.domain.Estimate> ests = estimateRepository.findByProjectProjectIdOrderByCreatedAtDesc(p.getProjectId());
+            List<Estimate> ests = estimatesByProject.getOrDefault(p.getProjectId(), List.of());
             int totalEstimateAmt = ests.isEmpty() ? 0 : ests.get(0).getTotalAmount();
 
             // 이 현장의 기존 누적 수금액 + 할인액 합계
-            List<Income> incs = incomeRepository.findByProjectProjectIdOrderByIncomeDateDesc(p.getProjectId());
+            List<Income> incs = incomesByProject.getOrDefault(p.getProjectId(), List.of());
             int totalCollected = incs.stream().mapToInt(inc -> inc.getAmount()).sum();
             int totalDiscounted = incs.stream().mapToInt(inc -> inc.getDiscount() != null ? inc.getDiscount() : 0).sum();
 

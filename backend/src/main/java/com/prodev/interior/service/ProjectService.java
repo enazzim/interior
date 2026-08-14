@@ -36,7 +36,8 @@ public class ProjectService {
 
     public List<Project> getAllProjects() {
         // 실제로는 Company ID별로 필터링해야 하지만 MVP 수준에서는 모두 반환
-        return projectRepository.findAll();
+        // N+1 방지: 목록 응답의 clientVendorName이 필요하므로 clientVendor를 함께 로딩
+        return projectRepository.findAllWithClientVendor();
     }
 
     @Transactional
@@ -74,7 +75,7 @@ public class ProjectService {
 
     public Project getProjectById(Long projectId) {
         return projectRepository.findById(projectId)
-                .orElseThrow(() -> new RuntimeException("Project not found with id " + projectId));
+                .orElseThrow(() -> new IllegalArgumentException("현장을 찾을 수 없습니다: " + projectId));
     }
 
     @Transactional
@@ -131,6 +132,6 @@ public class ProjectService {
     }
 
     public List<ProjectStateHistory> getProjectStateHistories(Long projectId) {
-        return projectStateHistoryRepository.findByProjectProjectIdOrderByCreatedAtDesc(projectId);
+        return projectStateHistoryRepository.findByProjectIdWithChangedByOrderByCreatedAtDesc(projectId);
     }
 }

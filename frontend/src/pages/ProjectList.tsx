@@ -10,6 +10,7 @@ import type { VendorResponse } from '../api/settlementApi';
 import ClientAutocomplete from '../components/common/ClientAutocomplete';
 import axios from 'axios';
 import { Clock, CheckCircle2, Hammer, Handshake, X, Trash2, FileText, Plus, Search, Copy, Filter } from 'lucide-react';
+import { getErrorMessage } from '../api/apiClient';
 
 const STATUS_OPTIONS = ['전체', '견적중', '수주', '공사중', '완료'];
 
@@ -163,7 +164,7 @@ export default function ProjectList() {
       setNewProjectClientId(0);
       loadProjects();
     } catch (error) {
-      alert("현장 등록 중 오류가 발생했습니다.");
+      alert(getErrorMessage(error, "현장 등록 중 오류가 발생했습니다."));
     }
   };
 
@@ -204,7 +205,7 @@ export default function ProjectList() {
       setIsDetailModalOpen(false);
       loadProjects();
     } catch (error) {
-      alert("현장 정보 수정 중 오류가 발생했습니다.");
+      alert(getErrorMessage(error, "현장 정보 수정 중 오류가 발생했습니다."));
     }
   };
 
@@ -221,7 +222,7 @@ export default function ProjectList() {
         loadProjects();
         alert("현장이 성공적으로 삭제되었습니다.");
       } catch (error) {
-        alert("현장 삭제 중 오류가 발생했습니다. 하위 자식 데이터 제약 조건을 확인해 주세요.");
+        alert(getErrorMessage(error, "현장 삭제 중 오류가 발생했습니다."));
       }
     }
   };
@@ -256,7 +257,7 @@ export default function ProjectList() {
     try {
       await updateProjectStatus(draggedProjectId, targetStatus);
     } catch (error) {
-      alert('상태 변경 중 오류가 발생했습니다.');
+      alert(getErrorMessage(error, '상태 변경 중 오류가 발생했습니다.'));
       loadProjects();
     } finally {
       setDraggedProjectId(null);

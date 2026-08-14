@@ -45,9 +45,11 @@ public class LocalStorageService implements FileStorageService {
     @Override
     public String upload(MultipartFile file) throws IOException {
         String originalFileName = file.getOriginalFilename();
-        if (originalFileName == null) {
+        if (originalFileName == null || originalFileName.isBlank()) {
             originalFileName = "unknown.png";
         }
+        // 경로 조작(Path Traversal) 방지: 디렉토리 구성 요소를 제거하고 파일명만 취한다
+        originalFileName = Paths.get(originalFileName).getFileName().toString();
         String uuidFileName = UUID.randomUUID().toString() + "_" + originalFileName;
         Path targetLocation = this.uploadPath.resolve(uuidFileName);
         

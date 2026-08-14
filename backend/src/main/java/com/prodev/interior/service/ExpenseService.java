@@ -27,7 +27,7 @@ public class ExpenseService {
     private final VendorRepository vendorRepository;
 
     public List<ExpenseDTO> getExpensesByProject(Long projectId) {
-        return expenseRepository.findByProjectProjectIdOrderByExpenseDateDesc(projectId)
+        return expenseRepository.findByProjectIdWithDetails(projectId)
                 .stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());

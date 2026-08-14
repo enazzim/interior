@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import MainLayout from '../components/layout/MainLayout';
-import { Package, Building2, Wrench, Plus, Pencil, Trash2, X, Save } from 'lucide-react';
+import { Package, Building2, Wrench, Plus, Pencil, Trash2, X, Save, Tag } from 'lucide-react';
 import { fetchMaterials, createMaterial, updateMaterial, deleteMaterial } from '../api/materialApi';
 import type { MaterialResponse, MaterialCreateRequest } from '../api/materialApi';
 import {
@@ -8,8 +8,11 @@ import {
   fetchProcesses, createProcess, updateProcess, deleteProcess
 } from '../api/settlementApi';
 import type { VendorResponse, VendorCreateRequest, ProcessResponse, ProcessCreateRequest } from '../api/settlementApi';
+import { fetchCommonCodes, createCommonCode, updateCommonCode, deleteCommonCode } from '../api/commonCodeApi';
+import type { CommonCodeResponse, CommonCodeRequest } from '../api/commonCodeApi';
+import { getErrorMessage } from '../api/apiClient';
 
-type Tab = 'material' | 'vendor' | 'process';
+type Tab = 'material' | 'vendor' | 'process' | 'common-code';
 
 const VENDOR_TYPES = ['SUPPLIER', 'CLIENT', 'SUBCONTRACTOR'];
 const VENDOR_TYPE_LABELS: Record<string, string> = {
@@ -29,6 +32,7 @@ const initVendorForm = (): VendorCreateRequest => ({
   businessNumber: '', address: '', contactPerson: '', accountInfo: '',
 });
 const initProcessForm = (): ProcessCreateRequest => ({ processName: '', sortOrder: 0 });
+const initCommonCodeForm = (): CommonCodeRequest => ({ codeGroup: 'EST_EXTRA_COST_TYPE', codeKey: '', codeValue: '', sortOrder: 0, vatApplicable: false });
 
 export default function MasterData() {
   const [activeTab, setActiveTab] = useState<Tab>('material');
@@ -41,7 +45,7 @@ export default function MasterData() {
   const [matForm, setMatForm] = useState<MaterialCreateRequest>({
     materialName: '', processId: 1, standardUnit: '', distributionUnit: '',
     conversionRate: 1, purchasePrice: 0, laborPrice: 0, specification: '',
-    itemType: 'MATERIAL',
+    itemType: 'MATERIAL', vatApplicable: true,
   });
 
   // ─── 거래처 상태 ───────────────────────────────────────────
@@ -56,18 +60,29 @@ export default function MasterData() {
   const [editingProcessId, setEditingProcessId] = useState<number | null>(null);
   const [processForm, setProcessForm] = useState<ProcessCreateRequest>(initProcessForm());
 
+  // ─── 공통코드 상태 ────────────────────────────────────────
+  const [commonCodes, setCommonCodes] = useState<CommonCodeResponse[]>([]);
+  const [showCommonCodeModal, setShowCommonCodeModal] = useState(false);
+  const [editingCommonCodeId, setEditingCommonCodeId] = useState<number | null>(null);
+  const [commonCodeForm, setCommonCodeForm] = useState<CommonCodeRequest>(initCommonCodeForm());
+
   // ─── 초기 데이터 로드 ──────────────────────────────────────
   useEffect(() => {
     loadAll();
   }, []);
 
   const loadAll = async () => {
-    const [mats, vends, procs] = await Promise.all([fetchMaterials(), fetchVendors(), fetchProcesses()]);
-    setMaterials(mats);
-    setVendors(vends as VendorResponse[]);
-    setProcesses(procs);
-    if (mats.length > 0 && matForm.processId === 1) {
-      setMatForm(f => ({ ...f, processId: procs[0]?.processId ?? 1 }));
+    try {
+      const [mats, vends, procs, codes] = await Promise.all([fetchMaterials(), fetchVendors(), fetchProcesses(), fetchCommonCodes()]);
+      setMaterials(mats);
+      setVendors(vends as VendorResponse[]);
+      setProcesses(procs);
+      setCommonCodes(codes);
+      if (mats.length > 0 && matForm.processId === 1) {
+        setMatForm(f => ({ ...f, processId: procs[0]?.processId ?? 1 }));
+      }
+    } catch (error) {
+      console.error('마스터 데이터 로드 실패:', error);
     }
   };
 
@@ -81,10 +96,11 @@ export default function MasterData() {
         conversionRate: mat.conversionRate, purchasePrice: mat.purchasePrice, laborPrice: mat.laborPrice,
         specification: mat.specification ?? '',
         itemType: mat.itemType ?? 'MATERIAL',
+        vatApplicable: mat.vatApplicable ?? (mat.itemType !== 'LABOR'),
       });
     } else {
       setEditingMaterial(null);
-      setMatForm({ materialName: '', processId: processes[0]?.processId ?? 1, standardUnit: '', distributionUnit: '', conversionRate: 1, purchasePrice: 0, laborPrice: 0, specification: '', itemType: 'MATERIAL' });
+      setMatForm({ materialName: '', processId: processes[0]?.processId ?? 1, standardUnit: '', distributionUnit: '', conversionRate: 1, purchasePrice: 0, laborPrice: 0, specification: '', itemType: 'MATERIAL', vatApplicable: true });
     }
     setShowMaterialModal(true);
   };
@@ -114,7 +130,7 @@ export default function MasterData() {
       setMaterials(mats);
     } catch (error) {
       console.error(error);
-      alert("자재 정보 저장 중 오류가 발생했습니다.");
+      alert(getErrorMessage(error, "자재 정보 저장 중 오류가 발생했습니다."));
     }
   };
 
@@ -126,7 +142,7 @@ export default function MasterData() {
         alert('자재가 정상 삭제되었습니다.');
       } catch (error) {
         console.error(error);
-        alert('자재 삭제에 실패했습니다. (견적서 등에 사용 중인 자재인지 확인하세요)');
+        alert(getErrorMessage(error, '자재 삭제에 실패했습니다.') + '\n(견적서 등에 사용 중인 자재인지 확인하세요)');
       }
     }
   };
@@ -167,7 +183,7 @@ export default function MasterData() {
       setVendors(vends as VendorResponse[]);
     } catch (error) {
       console.error(error);
-      alert("거래처 정보 저장 중 오류가 발생했습니다.");
+      alert(getErrorMessage(error, "거래처 정보 저장 중 오류가 발생했습니다."));
     }
   };
 
@@ -179,7 +195,7 @@ export default function MasterData() {
         alert('거래처가 정상 삭제되었습니다.');
       } catch (error) {
         console.error(error);
-        alert('거래처 삭제에 실패했습니다. (견적서 또는 지출 등에 연결된 거래처인지 확인하세요)');
+        alert(getErrorMessage(error, '거래처 삭제에 실패했습니다.') + '\n(견적서 또는 지출 등에 연결된 거래처인지 확인하세요)');
       }
     }
   };
@@ -213,7 +229,7 @@ export default function MasterData() {
       setProcesses(procs);
     } catch (error) {
       console.error(error);
-      alert("공정 정보 저장 중 오류가 발생했습니다.");
+      alert(getErrorMessage(error, "공정 정보 저장 중 오류가 발생했습니다."));
     }
   };
 
@@ -225,7 +241,53 @@ export default function MasterData() {
         alert('공정이 정상 삭제되었습니다.');
       } catch (error) {
         console.error(error);
-        alert('공정 삭제에 실패했습니다. (이 공정에 속한 자재가 존재하는지 확인하세요)');
+        alert(getErrorMessage(error, '공정 삭제에 실패했습니다.') + '\n(이 공정에 속한 자재가 존재하는지 확인하세요)');
+      }
+    }
+  };
+
+  // ─── 공통코드 핸들러 ───────────────────────────────────────
+  const openCommonCodeModal = (c?: CommonCodeResponse) => {
+    if (c) {
+      setEditingCommonCodeId(c.codeId);
+      setCommonCodeForm({ codeGroup: c.codeGroup, codeKey: c.codeKey, codeValue: c.codeValue, sortOrder: c.sortOrder, vatApplicable: c.vatApplicable });
+    } else {
+      setEditingCommonCodeId(null);
+      setCommonCodeForm(initCommonCodeForm());
+    }
+    setShowCommonCodeModal(true);
+  };
+
+  const handleSaveCommonCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commonCodeForm.codeGroup.trim() || !commonCodeForm.codeKey.trim() || !commonCodeForm.codeValue.trim()) {
+      alert("코드 그룹, 코드 키, 표시 명칭을 모두 입력해 주세요.");
+      return;
+    }
+    try {
+      if (editingCommonCodeId) {
+        await updateCommonCode(editingCommonCodeId, commonCodeForm);
+      } else {
+        await createCommonCode(commonCodeForm);
+      }
+      setShowCommonCodeModal(false);
+      const codes = await fetchCommonCodes();
+      setCommonCodes(codes);
+    } catch (error) {
+      console.error(error);
+      alert(getErrorMessage(error, "공통코드 저장 중 오류가 발생했습니다."));
+    }
+  };
+
+  const handleDeleteCommonCode = async (id: number) => {
+    if (window.confirm('이 공통코드를 삭제하시겠습니까?')) {
+      try {
+        await deleteCommonCode(id);
+        setCommonCodes(prev => prev.filter(c => c.codeId !== id));
+        alert('공통코드가 정상 삭제되었습니다.');
+      } catch (error) {
+        console.error(error);
+        alert(getErrorMessage(error, '공통코드 삭제에 실패했습니다.') + '\n(견적서 추가경비 등에 사용 중인 항목인지 확인하세요)');
       }
     }
   };
@@ -270,6 +332,7 @@ export default function MasterData() {
           <button style={tabStyle('material')} onClick={() => setActiveTab('material')}><Package size={14} style={{ marginRight: '0.35rem', verticalAlign: 'middle' }} />자재 단가</button>
           <button style={tabStyle('vendor')} onClick={() => setActiveTab('vendor')}><Building2 size={14} style={{ marginRight: '0.35rem', verticalAlign: 'middle' }} />거래처</button>
           <button style={tabStyle('process')} onClick={() => setActiveTab('process')}><Wrench size={14} style={{ marginRight: '0.35rem', verticalAlign: 'middle' }} />공정</button>
+          <button style={tabStyle('common-code')} onClick={() => setActiveTab('common-code')}><Tag size={14} style={{ marginRight: '0.35rem', verticalAlign: 'middle' }} />공통코드 관리</button>
         </div>
       </header>
 
@@ -432,6 +495,55 @@ export default function MasterData() {
         </div>
       )}
 
+      {/* ─── 공통코드 탭 ──────────────────────────────────── */}
+      {activeTab === 'common-code' && (
+        <div className="glass-panel" style={{ padding: '1.5rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+            <h2 style={{ fontSize: '1rem', fontWeight: 700 }}>공통코드 관리</h2>
+            <button className="btn btn-primary" onClick={() => openCommonCodeModal()} style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <Plus size={14} /> 공통코드 추가
+            </button>
+          </div>
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+            견적서 작성 시 자재비·노무비와 별도로 입력하는 추가경비 항목(철거비, 운반비 등)을 관리합니다. VAT 적용 여부는 항목별로 지정합니다.
+          </div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+            <thead>
+              <tr style={{ borderBottom: '2px solid var(--border-color)', color: 'var(--text-secondary)', textAlign: 'left' }}>
+                <th style={{ padding: '0.5rem' }}>코드 그룹</th>
+                <th style={{ padding: '0.5rem' }}>코드 키</th>
+                <th style={{ padding: '0.5rem' }}>표시 명칭</th>
+                <th style={{ padding: '0.5rem', textAlign: 'right' }}>정렬 순서</th>
+                <th style={{ padding: '0.5rem', textAlign: 'center' }}>VAT 적용</th>
+                <th style={{ padding: '0.5rem', textAlign: 'center' }}>관리</th>
+              </tr>
+            </thead>
+            <tbody>
+              {commonCodes.map(c => (
+                <tr key={c.codeId} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                  <td style={{ padding: '0.6rem' }}>{c.codeGroup}</td>
+                  <td style={{ padding: '0.6rem' }}>{c.codeKey}</td>
+                  <td style={{ padding: '0.6rem', fontWeight: 600 }}>{c.codeValue}</td>
+                  <td style={{ padding: '0.6rem', textAlign: 'right' }}>{c.sortOrder}</td>
+                  <td style={{ padding: '0.6rem', textAlign: 'center' }}>
+                    <span style={{
+                      fontSize: '0.75rem', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: 600,
+                      background: c.vatApplicable ? 'rgba(16, 185, 129, 0.15)' : 'rgba(148, 163, 184, 0.15)',
+                      color: c.vatApplicable ? '#10b981' : 'var(--text-secondary)',
+                    }}>{c.vatApplicable ? '과세' : '비과세'}</span>
+                  </td>
+                  <td style={{ padding: '0.6rem', textAlign: 'center', display: 'flex', gap: '0.4rem', justifyContent: 'center' }}>
+                    <button onClick={() => openCommonCodeModal(c)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--accent-color)' }}><Pencil size={14} /></button>
+                    <button onClick={() => handleDeleteCommonCode(c.codeId)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444' }}><Trash2 size={14} /></button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {commonCodes.length === 0 && <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)' }}>등록된 공통코드가 없습니다.</div>}
+        </div>
+      )}
+
       {/* ─── 자재 모달 ──────────────────────────────────────── */}
       {showMaterialModal && (
         <div style={modalOverlayStyle} onClick={() => setShowMaterialModal(false)}>
@@ -444,13 +556,13 @@ export default function MasterData() {
               <div>
                 <label style={labelStyle}>품목 구분</label>
                 <div style={{ display: 'flex', gap: '0.5rem', background: 'var(--bg-primary)', padding: '0.25rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <button type="button" 
-                    onClick={() => setMatForm({ ...matForm, itemType: 'MATERIAL' })} 
+                  <button type="button"
+                    onClick={() => setMatForm({ ...matForm, itemType: 'MATERIAL', vatApplicable: true })}
                     style={{ flex: 1, padding: '0.4rem', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, background: matForm.itemType === 'LABOR' ? 'transparent' : 'var(--accent-color)', color: matForm.itemType === 'LABOR' ? 'var(--text-secondary)' : '#fff', transition: 'all 0.2s' }}>
                     자재 단가
                   </button>
-                  <button type="button" 
-                    onClick={() => setMatForm({ ...matForm, itemType: 'LABOR', standardUnit: '일', distributionUnit: '일', conversionRate: 1 })} 
+                  <button type="button"
+                    onClick={() => setMatForm({ ...matForm, itemType: 'LABOR', standardUnit: '일', distributionUnit: '일', conversionRate: 1, vatApplicable: false })}
                     style={{ flex: 1, padding: '0.4rem', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, background: matForm.itemType === 'LABOR' ? 'var(--accent-color)' : 'transparent', color: matForm.itemType === 'LABOR' ? '#fff' : 'var(--text-secondary)', transition: 'all 0.2s' }}>
                     노무/인건비 단가
                   </button>
@@ -494,6 +606,12 @@ export default function MasterData() {
                     <input type="number" style={inputStyle} value={matForm.purchasePrice} onChange={e => setMatForm({ ...matForm, purchasePrice: Number(e.target.value), laborPrice: 0 })} required />
                   </div>
                 )}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <input type="checkbox" id="matVatApplicable" checked={matForm.vatApplicable ?? true}
+                  onChange={e => setMatForm({ ...matForm, vatApplicable: e.target.checked })} />
+                <label htmlFor="matVatApplicable" style={{ fontSize: '0.85rem', cursor: 'pointer' }}>이 항목은 부가세(VAT) 과세 대상입니다</label>
               </div>
 
               <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
@@ -555,6 +673,33 @@ export default function MasterData() {
               <div><label style={labelStyle}>정렬 순서</label><input type="number" style={inputStyle} value={processForm.sortOrder ?? 0} onChange={e => setProcessForm({ ...processForm, sortOrder: Number(e.target.value) })} /></div>
               <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
                 <button type="button" onClick={() => setShowProcessModal(false)} className="btn" style={{ background: 'transparent', border: '1px solid var(--border-color)' }}>취소</button>
+                <button type="submit" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}><Save size={14} /> 저장</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ─── 공통코드 모달 ────────────────────────────────────── */}
+      {showCommonCodeModal && (
+        <div style={modalOverlayStyle} onClick={() => setShowCommonCodeModal(false)}>
+          <div style={modalStyle} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <h3 style={{ fontWeight: 700 }}>{editingCommonCodeId ? '공통코드 수정' : '신규 공통코드 등록'}</h3>
+              <button onClick={() => setShowCommonCodeModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}><X size={20} /></button>
+            </div>
+            <form onSubmit={handleSaveCommonCode} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div><label style={labelStyle}>코드 그룹 *</label><input style={inputStyle} value={commonCodeForm.codeGroup} onChange={e => setCommonCodeForm({ ...commonCodeForm, codeGroup: e.target.value })} placeholder="예: EST_EXTRA_COST_TYPE" required /></div>
+              <div><label style={labelStyle}>코드 키 *</label><input style={inputStyle} value={commonCodeForm.codeKey} onChange={e => setCommonCodeForm({ ...commonCodeForm, codeKey: e.target.value })} placeholder="예: COMMUNICATION" required /></div>
+              <div><label style={labelStyle}>표시 명칭 *</label><input style={inputStyle} value={commonCodeForm.codeValue} onChange={e => setCommonCodeForm({ ...commonCodeForm, codeValue: e.target.value })} placeholder="예: 통신/소음 민원비" required /></div>
+              <div><label style={labelStyle}>정렬 순서</label><input type="number" style={inputStyle} value={commonCodeForm.sortOrder ?? 0} onChange={e => setCommonCodeForm({ ...commonCodeForm, sortOrder: Number(e.target.value) })} /></div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <input type="checkbox" id="ccVatApplicable" checked={commonCodeForm.vatApplicable ?? false}
+                  onChange={e => setCommonCodeForm({ ...commonCodeForm, vatApplicable: e.target.checked })} />
+                <label htmlFor="ccVatApplicable" style={{ fontSize: '0.85rem', cursor: 'pointer' }}>이 항목은 부가세(VAT) 과세 대상입니다</label>
+              </div>
+              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
+                <button type="button" onClick={() => setShowCommonCodeModal(false)} className="btn" style={{ background: 'transparent', border: '1px solid var(--border-color)' }}>취소</button>
                 <button type="submit" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}><Save size={14} /> 저장</button>
               </div>
             </form>

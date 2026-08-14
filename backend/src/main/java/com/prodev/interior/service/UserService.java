@@ -33,6 +33,10 @@ public class UserService {
 
     @Transactional
     public User createUser(UserDTO dto) {
+        if (dto.getPassword() == null || dto.getPassword().isBlank()) {
+            throw new IllegalArgumentException("비밀번호는 필수입니다.");
+        }
+
         Company company = companyRepository.findById(1L)
                 .orElseThrow(() -> new RuntimeException("Default Company not found"));
 
@@ -50,7 +54,11 @@ public class UserService {
     @Transactional
     public User updateUser(Long userId, UserDTO dto) {
         User user = getUserById(userId);
-        user.updateUserInfo(dto.getUsername(), passwordEncoder.encode(dto.getPassword()), dto.getRole());
+        // 비밀번호를 비워서 보내면(변경하지 않으면) 기존 비밀번호를 그대로 유지한다
+        String encodedPassword = (dto.getPassword() != null && !dto.getPassword().isBlank())
+                ? passwordEncoder.encode(dto.getPassword())
+                : user.getPassword();
+        user.updateUserInfo(dto.getUsername(), encodedPassword, dto.getRole());
         return user;
     }
 
@@ -65,17 +73,8 @@ public class UserService {
     public User login(String loginId, String password) {
         User user = userRepository.findByLoginId(loginId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 아이디입니다."));
-        
-        boolean matches = false;
-        try {
-            matches = passwordEncoder.matches(password, user.getPassword());
-        } catch (Exception ignored) {}
 
-        if (!matches && password != null && password.equals(user.getPassword())) {
-            matches = true;
-        }
-
-        if (!matches) {
+        if (!passwordEncoder.matches(password, user.getPassword())) {
             throw new IllegalArgumentException("비밀번호가 일치하지 않습니다.");
         }
         return user;

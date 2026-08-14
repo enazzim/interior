@@ -28,8 +28,11 @@ public class DashboardService {
 
     @Transactional(readOnly = true)
     public DashboardStatsDTO getDashboardStats(String startDateStr, String endDateStr, Long projectId) {
+        // Project를 먼저 전부 로딩해 영속성 컨텍스트에 캐싱해 두면, 이후 Expense/Estimate/Income이
+        // project를 참조할 때(예: est.getProject().getStatus()) 추가 쿼리 없이 캐시에서 바로 조회된다.
         List<Project> allProjects = projectRepository.findAll();
-        List<Expense> allExpenses = expenseRepository.findAll();
+        // Expense는 이 메서드에서 process/vendor의 실제 필드(이름 등)까지 읽으므로 함께 즉시 로딩한다.
+        List<Expense> allExpenses = expenseRepository.findAllWithProcessAndVendor();
         List<Income> allIncomes = incomeRepository.findAll();
         List<Estimate> allEstimates = estimateRepository.findAll();
 

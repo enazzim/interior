@@ -1,6 +1,5 @@
 import axios from 'axios';
-
-const API_BASE_URL = '/api';
+import { API_BASE_URL } from './apiClient';
 
 export interface ProcessResponse {
   processId: number;
@@ -19,6 +18,7 @@ export interface MaterialResponse {
   process: ProcessResponse;
   specification?: string;
   itemType?: 'MATERIAL' | 'LABOR';
+  vatApplicable?: boolean;
 }
 
 export interface MaterialCreateRequest {
@@ -31,6 +31,7 @@ export interface MaterialCreateRequest {
   processId: number;
   specification?: string;
   itemType?: 'MATERIAL' | 'LABOR';
+  vatApplicable?: boolean;
 }
 
 export interface MaterialUpdateRequest {
@@ -43,6 +44,7 @@ export interface MaterialUpdateRequest {
   processId: number;
   specification?: string;
   itemType?: 'MATERIAL' | 'LABOR';
+  vatApplicable?: boolean;
 }
 
 export const fetchMaterials = async (): Promise<MaterialResponse[]> => {

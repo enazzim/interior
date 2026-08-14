@@ -24,7 +24,7 @@ public class MaterialService {
     private final ProcessRepository processRepository;
 
     public List<Material> getAllMaterials() {
-        return materialRepository.findAll();
+        return materialRepository.findAllWithProcess();
     }
 
     public Material getMaterialById(Long materialId) {
@@ -46,6 +46,9 @@ public class MaterialService {
 
         int finalPurchasePrice = itemType == com.prodev.interior.domain.ItemType.MATERIAL ? request.getPurchasePrice() : 0;
         int finalLaborPrice = itemType == com.prodev.interior.domain.ItemType.LABOR ? request.getLaborPrice() : 0;
+        boolean vatApplicable = request.getVatApplicable() != null
+                ? request.getVatApplicable()
+                : itemType == com.prodev.interior.domain.ItemType.MATERIAL;
 
         Material material = Material.builder()
                 .company(company)
@@ -58,6 +61,7 @@ public class MaterialService {
                 .laborPrice(finalLaborPrice)
                 .specification(request.getSpecification())
                 .itemType(itemType)
+                .vatApplicable(vatApplicable)
                 .build();
 
         return materialRepository.save(material);
@@ -76,6 +80,9 @@ public class MaterialService {
 
         int finalPurchasePrice = itemType == com.prodev.interior.domain.ItemType.MATERIAL ? request.getPurchasePrice() : 0;
         int finalLaborPrice = itemType == com.prodev.interior.domain.ItemType.LABOR ? request.getLaborPrice() : 0;
+        Boolean vatApplicable = request.getVatApplicable() != null
+                ? request.getVatApplicable()
+                : itemType == com.prodev.interior.domain.ItemType.MATERIAL;
 
         material.updateMaterialInfo(
                 request.getMaterialName(),
@@ -86,7 +93,8 @@ public class MaterialService {
                 finalLaborPrice,
                 process,
                 request.getSpecification(),
-                itemType
+                itemType,
+                vatApplicable
         );
 
         return material;

@@ -1,6 +1,5 @@
 import axios from 'axios';
-
-const API_BASE_URL = '/api';
+import { API_BASE_URL } from './apiClient';
 
 export interface UserResponse {
   userId: number;
@@ -10,6 +9,7 @@ export interface UserResponse {
 }
 
 export interface LoginResponse {
+  token: string;
   user: UserResponse;
   bootId: string;
   loginTimestamp: number;
@@ -55,6 +55,7 @@ export const loginUser = async (loginId: string, password: string): Promise<Logi
   }
   // 하위 호환성 예외 처리
   return {
+    token: '',
     user: response.data,
     bootId: 'legacy',
     loginTimestamp: Date.now(),

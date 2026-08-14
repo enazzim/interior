@@ -1,7 +1,5 @@
 import axios from 'axios';
-
-// 백엔드 API 기본 주소 설정 (Spring Boot 기본 포트 8080)
-const API_BASE_URL = '/api';
+import { API_BASE_URL } from './apiClient';
 
 // Request DTO (백엔드 구조와 동일하게 맞춤)
 export interface EstimateItemRequest {
@@ -9,12 +7,19 @@ export interface EstimateItemRequest {
   inputArea: number; // 입력된 ㎡
 }
 
+export interface ExtraCostItemRequest {
+  commonCodeId: number;
+  amount: number;
+}
+
 export interface EstimateCreateRequest {
   projectId: number;
   clientVendorId: number;
   authorUserId: number;
   marginRate?: number; // 사용자가 직접 설정한 마진율
+  vatIncluded?: boolean; // 부가세(VAT) 10% 포함 여부
   items: EstimateItemRequest[];
+  extraCosts?: ExtraCostItemRequest[]; // 철거비/운반비 등 추가경비
 }
 
 // Response DTO
@@ -30,6 +35,15 @@ export interface EstimateItemResponse {
   itemType?: string;
   distributionUnit?: string;
   specification?: string;
+  vatApplicable?: boolean;
+}
+
+export interface ExtraCostResponse {
+  extraCostId: number;
+  commonCodeId: number;
+  categoryName: string;
+  amount: number;
+  vatApplicable?: boolean;
 }
 
 export interface EstimateResponse {
@@ -40,9 +54,13 @@ export interface EstimateResponse {
   clientVendorName?: string;
   totalAmount: number;
   marginRate?: number; // 적용된 마진율
+  vatIncluded?: boolean; // 부가세(VAT) 10% 포함 여부
+  vatAmount?: number; // 부가세 금액
+  grandTotal?: number; // totalAmount + vatAmount (VAT 포함 최종 청구액)
   isFinal?: boolean;
   createdAt: string;
   items: EstimateItemResponse[];
+  extraCosts?: ExtraCostResponse[];
 }
 
 // 스마트 견적 생성 API 호출 함수

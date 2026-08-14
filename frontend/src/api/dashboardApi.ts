@@ -1,6 +1,5 @@
 import axios from 'axios';
-
-const API_BASE_URL = '/api';
+import { API_BASE_URL } from './apiClient';
 
 export interface MonthlyTrend {
   month: string;
@@ -64,7 +63,12 @@ export const fetchDashboardStats = async (
   if (startDate) params.append('startDate', startDate);
   if (endDate) params.append('endDate', endDate);
   if (projectId) params.append('projectId', projectId.toString());
-  
-  const response = await axios.get<DashboardStatsResponse>(`${API_BASE_URL}/dashboard/stats?${params.toString()}`);
-  return response.data;
+
+  try {
+    const response = await axios.get<DashboardStatsResponse>(`${API_BASE_URL}/dashboard/stats?${params.toString()}`);
+    return response.data;
+  } catch (error) {
+    console.error('대시보드 통계 조회 실패:', error);
+    throw error;
+  }
 };

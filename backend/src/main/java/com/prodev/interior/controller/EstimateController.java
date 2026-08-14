@@ -3,13 +3,16 @@ package com.prodev.interior.controller;
 import com.prodev.interior.dto.EstimateCreateRequest;
 import com.prodev.interior.dto.EstimateResponse;
 import com.prodev.interior.service.EstimateService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.ByteArrayOutputStream;
 import java.util.List;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/estimates")
 @RequiredArgsConstructor
@@ -18,7 +21,7 @@ public class EstimateController {
     private final EstimateService estimateService;
 
     @PostMapping
-    public ResponseEntity<EstimateResponse> createEstimate(@RequestBody EstimateCreateRequest request) {
+    public ResponseEntity<EstimateResponse> createEstimate(@Valid @RequestBody EstimateCreateRequest request) {
         EstimateResponse response = estimateService.createEstimate(request);
         return ResponseEntity.ok(response);
     }
@@ -33,6 +36,12 @@ public class EstimateController {
     public ResponseEntity<EstimateResponse> getEstimateById(@PathVariable Long estimateId) {
         EstimateResponse response = estimateService.getEstimateById(estimateId);
         return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{estimateId}")
+    public ResponseEntity<Void> deleteEstimate(@PathVariable Long estimateId) {
+        estimateService.deleteEstimate(estimateId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{estimateId}/excel")
@@ -228,12 +237,16 @@ public class EstimateController {
                 sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(8, 8, 4, 5));
 
 
+                boolean vatIncluded = Boolean.TRUE.equals(estimate.getVatIncluded());
+                int vatAmount = estimate.getVatAmount() != null ? estimate.getVatAmount() : 0;
+                long grandTotal = (long) estimate.getTotalAmount() + vatAmount;
+
                 // 10행: 합계금액 (A10~F10 병합)
                 org.apache.poi.xssf.usermodel.XSSFRow row9 = sheet.createRow(9); // 10행
                 row9.setHeightInPoints(30);
                 org.apache.poi.xssf.usermodel.XSSFCell cellSum = row9.createCell(0);
-                String koreanAmt = numToKorean(estimate.getTotalAmount());
-                cellSum.setCellValue(" (공급가액+세액)    금  " + koreanAmt + "  ( ₩ " + String.format("%,d", estimate.getTotalAmount()) + " - )");
+                String koreanAmt = numToKorean(grandTotal);
+                cellSum.setCellValue(" (공급가액+세액)    금  " + koreanAmt + "  ( ₩ " + String.format("%,d", grandTotal) + " - )");
                 
                 org.apache.poi.xssf.usermodel.XSSFCellStyle sumStyle = workbook.createCellStyle();
                 org.apache.poi.xssf.usermodel.XSSFFont sumFont = workbook.createFont();
@@ -268,6 +281,7 @@ public class EstimateController {
                 long totalSupplyAmt = 0;
                 long totalTaxAmt = 0;
                 int itemsCount = estimate.getItems().size();
+                int extraCostsCount = estimate.getExtraCosts() != null ? estimate.getExtraCosts().size() : 0;
 
                 for (int rIdx = 0; rIdx < maxDataRows; rIdx++) {
                     org.apache.poi.xssf.usermodel.XSSFRow row = sheet.createRow(dataStartRow + rIdx);
@@ -297,26 +311,50 @@ public class EstimateController {
                         // 단가 (마스터 테이블의 원래 단가)
                         c3.setCellValue(item.getCustomerUnitPrice());
                         
-                        // 공급가액, 세액 계산
+                        // 공급가액, 세액 계산 (totalAmount는 부가세 미포함 금액이므로 rowTotal 자체가 공급가액)
+                        // 항목별로 등록된 vatApplicable 여부에 따라 VAT 적용 (itemType 하드코딩 아님)
+                        boolean rowVatApplicable = Boolean.TRUE.equals(item.getVatApplicable());
                         long rowTotal = (long) item.getCustomerUnitPrice() * qty;
-                        long supplyAmt = Math.round(rowTotal / 1.1);
-                        long taxAmt = rowTotal - supplyAmt;
+                        long supplyAmt = rowTotal;
+                        long taxAmt = (vatIncluded && rowVatApplicable) ? Math.round(rowTotal * 0.10) : 0;
 
                         c4.setCellValue(supplyAmt);
                         c5.setCellValue(taxAmt);
 
                         totalSupplyAmt += supplyAmt;
                         totalTaxAmt += taxAmt;
-                    } else if (rIdx == itemsCount && estimate.getMarginRate() != null && estimate.getMarginRate() > 0) {
+                    } else if (rIdx < itemsCount + extraCostsCount) {
+                        EstimateResponse.ExtraCostResponse extraCost = estimate.getExtraCosts().get(rIdx - itemsCount);
+                        c2.setCellStyle(borderRightNumeric);
+                        c3.setCellStyle(borderRightNumeric);
+                        c4.setCellStyle(borderRightNumeric);
+                        c5.setCellStyle(borderRightNumeric);
+
+                        c0.setCellValue(extraCost.getCategoryName());
+                        c1.setCellValue("");
+                        c2.setCellValue(1);
+                        int extraAmount = extraCost.getAmount() != null ? extraCost.getAmount() : 0;
+                        c3.setCellValue(extraAmount);
+
+                        boolean rowVatApplicable = Boolean.TRUE.equals(extraCost.getVatApplicable());
+                        long supplyAmt = extraAmount;
+                        long taxAmt = (vatIncluded && rowVatApplicable) ? Math.round(extraAmount * 0.10) : 0;
+
+                        c4.setCellValue(supplyAmt);
+                        c5.setCellValue(taxAmt);
+
+                        totalSupplyAmt += supplyAmt;
+                        totalTaxAmt += taxAmt;
+                    } else if (rIdx == itemsCount + extraCostsCount && estimate.getMarginRate() != null && estimate.getMarginRate() > 0) {
                         c2.setCellStyle(borderRightNumeric);
                         c3.setCellStyle(borderRightNumeric);
                         c4.setCellStyle(borderRightNumeric);
                         c5.setCellStyle(borderRightNumeric);
                         
-                        long currentTotal = totalSupplyAmt + totalTaxAmt;
-                        long marginRowTotal = estimate.getTotalAmount() - currentTotal;
-                        long marginSupplyAmt = Math.round(marginRowTotal / 1.1);
-                        long marginTaxAmt = marginRowTotal - marginSupplyAmt;
+                        // 마진(이윤 및 관리비)도 부가세 과세 대상에서 제외 — 세액은 항상 0
+                        long marginRowTotal = estimate.getTotalAmount() - totalSupplyAmt;
+                        long marginSupplyAmt = marginRowTotal;
+                        long marginTaxAmt = 0;
 
                         c0.setCellValue("이윤 및 관리비");
                         c1.setCellValue("");
@@ -402,8 +440,8 @@ public class EstimateController {
                         .body(fileBytes);
             }
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body(null);
+            log.error("견적서 Excel 생성 중 오류가 발생했습니다. estimateId={}", estimateId, e);
+            throw new RuntimeException("견적서 Excel 생성에 실패했습니다.", e);
         }
     }
 

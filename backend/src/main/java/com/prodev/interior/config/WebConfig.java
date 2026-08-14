@@ -13,7 +13,8 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedOriginPatterns("*") // 프론트엔드 React 서버 허용
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
                 .allowedHeaders("*")
-                .allowCredentials(true);
+                // 인증은 쿠키가 아닌 Authorization 헤더의 JWT로 처리하므로 자격 증명(쿠키) 공유는 불필요
+                .allowCredentials(false);
     }
 
     @org.springframework.context.annotation.Bean

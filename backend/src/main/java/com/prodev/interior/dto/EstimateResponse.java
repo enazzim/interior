@@ -14,8 +14,12 @@ public class EstimateResponse {
     private Long clientVendorId;
     private String clientVendorName;
     private Integer version;
+    private Boolean isFinal; // 발행 확정 여부 (true면 읽기전용 잠금)
     private Integer totalAmount;
     private Double marginRate; // 적용된 마진율
+    private Boolean vatIncluded; // 부가세(VAT) 10% 포함 여부
+    private Integer vatAmount; // 부가세 금액
+    private Integer grandTotal; // totalAmount + vatAmount (VAT 포함 최종 청구액)
     private LocalDateTime createdAt;
     
     // 회사 메타 정보 바인딩용 필드 추가
@@ -29,6 +33,7 @@ public class EstimateResponse {
     private String companyCeoName;
 
     private List<EstimateItemResponse> items;
+    private List<ExtraCostResponse> extraCosts; // 철거비/운반비 등 추가경비
 
     @Data
     @Builder
@@ -44,5 +49,16 @@ public class EstimateResponse {
         private Integer customerUnitPrice; // 고객 청구 단가
         private String specification; // 자재 규격
         private String itemType; // MATERIAL, LABOR
+        private Boolean vatApplicable; // 이 항목의 VAT 과세 대상 여부
+    }
+
+    @Data
+    @Builder
+    public static class ExtraCostResponse {
+        private Long extraCostId;
+        private Long commonCodeId;
+        private String categoryName; // 공통코드의 codeValue (예: 철거비)
+        private Integer amount;
+        private Boolean vatApplicable;
     }
 }

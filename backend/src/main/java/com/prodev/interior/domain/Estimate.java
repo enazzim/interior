@@ -40,6 +40,10 @@ public class Estimate {
     @Column(nullable = false)
     private Double marginRate;
 
+    private Boolean vatIncluded;
+
+    private Integer vatAmount;
+
     private LocalDateTime createdAt;
 
     @PrePersist
@@ -48,9 +52,20 @@ public class Estimate {
         if (this.marginRate == null) {
             this.marginRate = 0.20;
         }
+        if (this.vatIncluded == null) {
+            this.vatIncluded = false;
+        }
+        if (this.vatAmount == null) {
+            this.vatAmount = 0;
+        }
     }
 
     public void updateTotalAmount(Integer totalAmount) {
         this.totalAmount = totalAmount;
+    }
+
+    public void updateVat(Boolean vatIncluded, Integer vatAmount) {
+        this.vatIncluded = vatIncluded;
+        this.vatAmount = vatAmount;
     }
 }

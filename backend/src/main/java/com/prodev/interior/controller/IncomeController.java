@@ -2,6 +2,7 @@ package com.prodev.interior.controller;
 
 import com.prodev.interior.dto.IncomeDTO;
 import com.prodev.interior.service.IncomeService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,12 +22,12 @@ public class IncomeController {
     }
 
     @PostMapping
-    public ResponseEntity<IncomeDTO> createIncome(@RequestBody IncomeDTO dto) {
+    public ResponseEntity<IncomeDTO> createIncome(@Valid @RequestBody IncomeDTO dto) {
         return ResponseEntity.ok(incomeService.createIncome(dto));
     }
 
     @PostMapping("/bulk")
-    public ResponseEntity<Void> bulkCollectIncomes(@RequestBody com.prodev.interior.dto.BulkIncomeRequest request) {
+    public ResponseEntity<Void> bulkCollectIncomes(@Valid @RequestBody com.prodev.interior.dto.BulkIncomeRequest request) {
         incomeService.bulkCollectIncomes(request);
         return ResponseEntity.ok().build();
     }

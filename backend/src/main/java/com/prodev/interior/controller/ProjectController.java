@@ -2,14 +2,17 @@ package com.prodev.interior.controller;
 
 import com.prodev.interior.domain.Project;
 import com.prodev.interior.dto.ProjectCreateRequest;
+import com.prodev.interior.dto.ProjectResponse;
 import com.prodev.interior.dto.ProjectUpdateRequest;
 import com.prodev.interior.dto.ProjectStatusUpdateRequest;
 import com.prodev.interior.service.ProjectService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/projects")
@@ -19,25 +22,28 @@ public class ProjectController {
     private final ProjectService projectService;
 
     @GetMapping
-    public ResponseEntity<List<Project>> getAllProjects() {
-        return ResponseEntity.ok(projectService.getAllProjects());
+    public ResponseEntity<List<ProjectResponse>> getAllProjects() {
+        List<ProjectResponse> projects = projectService.getAllProjects().stream()
+                .map(ProjectResponse::from)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(projects);
     }
 
     @PostMapping
-    public ResponseEntity<Project> createProject(@RequestBody ProjectCreateRequest request) {
+    public ResponseEntity<ProjectResponse> createProject(@Valid @RequestBody ProjectCreateRequest request) {
         Project created = projectService.createProject(request.getProjectName(), request.getAddress(), request.getClientVendorId());
-        return ResponseEntity.ok(created);
+        return ResponseEntity.ok(ProjectResponse.from(created));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Project> getProject(@PathVariable Long id) {
-        return ResponseEntity.ok(projectService.getProjectById(id));
+    public ResponseEntity<ProjectResponse> getProject(@PathVariable Long id) {
+        return ResponseEntity.ok(ProjectResponse.from(projectService.getProjectById(id)));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Project> updateProject(@PathVariable Long id, @RequestBody ProjectUpdateRequest request) {
+    public ResponseEntity<ProjectResponse> updateProject(@PathVariable Long id, @Valid @RequestBody ProjectUpdateRequest request) {
         Project updated = projectService.updateProject(id, request.getProjectName(), request.getAddress(), request.getClientVendorId());
-        return ResponseEntity.ok(updated);
+        return ResponseEntity.ok(ProjectResponse.from(updated));
     }
 
     @DeleteMapping("/{id}")
@@ -47,9 +53,9 @@ public class ProjectController {
     }
 
     @PatchMapping("/{projectId}/status")
-    public ResponseEntity<Project> updateProjectStatus(@PathVariable Long projectId, @RequestBody ProjectStatusUpdateRequest request) {
+    public ResponseEntity<ProjectResponse> updateProjectStatus(@PathVariable Long projectId, @Valid @RequestBody ProjectStatusUpdateRequest request) {
         Project updated = projectService.updateProjectStatus(projectId, request.getStatus());
-        return ResponseEntity.ok(updated);
+        return ResponseEntity.ok(ProjectResponse.from(updated));
     }
 
     @GetMapping("/{projectId}/histories")

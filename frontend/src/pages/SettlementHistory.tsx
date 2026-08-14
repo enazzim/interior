@@ -9,6 +9,7 @@ export default function SettlementHistory() {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [historyData, setHistoryData] = useState<SettlementHistoryResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
 
   // 접이식 상세 필터 상태
   const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
@@ -22,9 +23,16 @@ export default function SettlementHistory() {
 
   const loadHistory = async (year: number, keyword: string) => {
     setLoading(true);
-    const data = await fetchSettlementHistory(year, keyword);
-    setHistoryData(data);
-    setLoading(false);
+    setError(null);
+    try {
+      const data = await fetchSettlementHistory(year, keyword);
+      setHistoryData(data);
+    } catch (err) {
+      console.error('정산 이력 조회 실패:', err);
+      setError('정산 이력을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleResetFilters = () => {
@@ -362,6 +370,8 @@ export default function SettlementHistory() {
           {/* Data Table */}
           {loading ? (
             <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>이력 데이터를 불러오는 중...</div>
+          ) : error ? (
+            <div style={{ padding: '3rem', textAlign: 'center', color: '#EF4444' }}>{error}</div>
           ) : filteredItems.length === 0 ? (
             <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>조건에 해당하는 과거 정산 이력이 없습니다.</div>
           ) : (

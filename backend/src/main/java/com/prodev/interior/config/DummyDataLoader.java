@@ -3,14 +3,19 @@ package com.prodev.interior.config;
 import com.prodev.interior.repository.CompanyRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
 
+// "prod" 프로파일은 AWS 서버 배포(prod,web)와 데스크톱 앱 최초 실행(prod,desktop) 양쪽에서 함께 쓰인다.
+// 데스크톱 앱은 최초 설치 시 시딩이 반드시 필요하므로, desktop 프로파일이 함께 있으면 예외적으로 허용하고
+// 순수 서버 배포(prod 단독/prod,web)에서만 자동 재시딩을 막는다.
 @Component
 @RequiredArgsConstructor
+@Profile("!prod | desktop")
 public class DummyDataLoader implements CommandLineRunner {
 
     private final CompanyRepository companyRepository;
